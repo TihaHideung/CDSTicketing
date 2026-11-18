@@ -29,19 +29,32 @@ function findSheetAndHeader(workbook) {
       defval: null,
       range: { s: { r: 0, c: 0 }, e: { r: Math.min(ref.e.r, MAX_ROW - 1), c: ref.e.c } },
     })
-    // The workbook has other pivot tables (e.g. per-week trackers) that also
-    // start with Regional / NOP, so require the P1-P5 x2 (Closed/Open)
-    // column signature to uniquely identify the intended table, keeping the
-    // LAST match in case several weekly snapshots share the same shape.
+    // Other pivot tables also start with Regional / NOP. Require matching
+    // Closed and Open priority columns, allowing the newer optional P6 column.
     const P = ['P1', 'P2', 'P3', 'P4', 'P5']
     let lastMatch = null
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r]
       const colStart = row.findIndex((c) => norm(c) === 'REGIONAL')
       if (colStart === -1 || norm(row[colStart + 1]) !== 'NOP') continue
-      const block1ok = P.every((v, i) => norm(row[colStart + 2 + i]) === v)
-      const block2ok = P.every((v, i) => norm(row[colStart + 8 + i]) === v)
-      if (block1ok && block2ok) lastMatch = { rows, headerRowIndex: r, colStart }
+      if (!P.every((v, i) => norm(row[colStart + 2 + i]) === v)) continue
+      const priorityCount = norm(row[colStart + 7]) === 'P6' ? 6 : 5
+      const openStart = colStart + priorityCount + 3
+      const openPrioritiesMatch = P.every((v, i) => norm(row[openStart + i]) === v)
+      const openCountMatches =
+        priorityCount === 5 || norm(row[openStart + 5]) === 'P6'
+      if (openPrioritiesMatch && openCountMatches) {
+        lastMatch = {
+          rows,
+          headerRowIndex: r,
+          colStart,
+          priorityCount,
+          closedTotalCol: colStart + priorityCount + 2,
+          openStart,
+          openTotalCol: openStart + priorityCount,
+          totalCol: openStart + priorityCount + 1,
+        }
+      }
     }
     if (lastMatch) return { ...lastMatch, sheet }
   }
@@ -138,7 +151,7 @@ export function parseVSWR(workbook) {
       'Tidak menemukan tabel VSWR (header Regional / NOP) di file yang diupload.'
     )
   }
-  const { rows, headerRowIndex, colStart, sheet } = found
+  const { rows, headerRowIndex, colStart, sheet, ...layout } = found
   let grandTotalRow = headerRowIndex
 
   const nopRows = []
@@ -158,13 +171,13 @@ export function parseVSWR(workbook) {
     if (isTotalRow) {
       const label = norm(regionalCell)
       if (label.includes('TOTAL KESELURUHAN')) {
-        grandTotal = extractCounts(row, colStart)
+        grandTotal = extractCounts(row, colStart, layout)
         grandTotalRow = r
         break
       }
       regionalTotals.push({
         regional: regionalCell.toString().replace(/total/i, '').trim(),
-        ...extractCounts(row, colStart),
+        ...extractCounts(row, colStart, layout),
       })
       continue
     }
@@ -175,7 +188,7 @@ export function parseVSWR(workbook) {
     nopRows.push({
       regional: currentRegional,
       nop: nopCell.toString().trim(),
-      ...extractCounts(row, colStart),
+      ...extractCounts(row, colStart, layout),
     })
   }
 
@@ -213,14 +226,14 @@ function num(v) {
   return typeof v === 'number' ? v : Number(v) || 0
 }
 
-function extractCounts(row, colStart) {
+function extractCounts(row, colStart, { closedTotalCol, openStart, openTotalCol, totalCol }) {
   const closedP = [0, 1, 2, 3, 4].map((i) => num(row[colStart + 2 + i]))
-  const openP = [0, 1, 2, 3, 4].map((i) => num(row[colStart + 8 + i]))
+  const openP = [0, 1, 2, 3, 4].map((i) => num(row[openStart + i]))
   return {
     closedP,
     openP,
-    closedTotal: num(row[colStart + 7]),
-    openTotal: num(row[colStart + 13]),
-    total: num(row[colStart + 14]),
+    closedTotal: num(row[closedTotalCol]),
+    openTotal: num(row[openTotalCol]),
+    total: num(row[totalCol]),
   }
 }
