@@ -44,41 +44,30 @@ export function DropZone({ label, hint, file, onFile, accent }) {
 }
 
 export default function UploadPanel({
-  easFile,
   vswrFile,
   detailFile,
-  onEasFile,
   onVswrFile,
   onDetailFile,
   dateISO,
   onDateChange,
-  revisiDateLabel, // Date Revisi otomatis = tanggal upload - 1 hari (H-1)
+  revisiDateLabel, // Date Revisi yang dihitung Ach = tanggal upload
   onUpload,
   loading,
   error,
 }) {
-  // File EAS dan Upload Data Streamlit satu paket (harus bareng). VSWR berdiri sendiri.
-  const easPairIncomplete = Boolean(easFile) !== Boolean(detailFile)
-  const hasEasPair = Boolean(easFile && detailFile)
-  const canUpload = !loading && !easPairIncomplete && (hasEasPair || Boolean(vswrFile))
+  // EAS hanya butuh Upload Data Streamlit. VSWR berdiri sendiri; salah satu cukup.
+  const canUpload = !loading && (Boolean(detailFile) || Boolean(vswrFile))
 
   return (
     <section className="panel">
       <h2 className="panel__title">Upload Data</h2>
 
-      <div className="dropzones dropzones--three">
+      <div className="dropzones dropzones--two">
         <DropZone
           label="Upload Data Streamlit"
-          hint="EAS_Detail_Site_All → Baseline (prioritas site)"
+          hint="EAS_Detail_Site_All → Baseline & Ach Validasi"
           file={detailFile}
           onFile={onDetailFile}
-          accent="#2952A3"
-        />
-        <DropZone
-          label="File EAS"
-          hint="Manual Validation (Site_List) → Ach Validasi"
-          file={easFile}
-          onFile={onEasFile}
           accent="#2952A3"
         />
         <DropZone
@@ -90,10 +79,9 @@ export default function UploadPanel({
         />
       </div>
 
-      <p className={`upload-hint ${easPairIncomplete ? 'upload-hint--warn' : ''}`}>
-        {easPairIncomplete
-          ? 'File EAS dan Upload Data Streamlit harus diupload bersamaan.'
-          : 'Upload Data Streamlit menjadi Baseline, File EAS (Manual Validation) mengisi Ach Validasi. Keduanya diupload bersamaan; File VSWR boleh terpisah.'}
+      <p className="upload-hint">
+        Cukup upload Data Streamlit: Baseline = site belum Done (termasuk yang Date Revisi-nya setelah tanggal upload), Ach Validasi = site
+        ber-Date Revisi sesuai tanggal upload &amp; Action Needed Done. File VSWR boleh terpisah.
       </p>
 
       <div className="fields">
@@ -102,7 +90,7 @@ export default function UploadPanel({
           <input type="date" value={dateISO} onChange={(e) => onDateChange(e.target.value)} />
         </label>
         <p className="field-hint">
-          Ach Validasi diambil dari Date Revisi <strong>{revisiDateLabel}</strong> (otomatis H-1).
+          Ach Validasi dihitung dari site ber-Date Revisi <strong>{revisiDateLabel}</strong> dengan Action Needed Done.
         </p>
       </div>
 

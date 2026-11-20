@@ -1,19 +1,21 @@
 // Logika tabel "Report Daily EAS" (Extended & Quickwin) seperti sheet Report Extended / Report Quickwin
 // di Excel Report Daily:
 //
-//   Baseline (site belum validasi) : P1 | P2-P5 | P6 | P7 | Total   <- dari Upload Data Streamlit (Final Priority) hari ini
+//   Baseline (site belum validasi) : P1 | P2-P5 | P6 | P7 | Total   <- Upload Data Streamlit hari ini: belum Done (Final Priority P1..P7)
 //   Target D-1
-//   Ach Validasi                   : P1 | P2-P5 | P6 | P7 | Total   <- dari File EAS (Manual Validation)
+//   Ach Validasi                   : P1 | P2-P5 | P6 | P7 | Total   <- Date Revisi = tanggal upload & Action Needed Done di Upload Data Streamlit yang sama
 //   % Daily Ach                    : Total Ach Validasi / Target D-1
 //   Ach Total                      : Baseline (total site) | Done | Ach% | Sisa Target
 //
 // Alur harian (urutan penting):
-//   1. ACH VALIDASI dulu: site yang Date Revisi-nya H-1 di File EAS (terisi = sudah dikerjakan) dicocokkan dengan
-//      BASELINE TERAKHIR yang tersimpan (upload sebelumnya) untuk tahu prioritasnya SEBELUM berubah ke Done.
-//   2. Setelah itu BASELINE diperbarui dari Upload Data Streamlit hari ini (site yang masih terbuka per Final Priority)
-//      dan disimpan untuk dipakai upload berikutnya.
+//   Hanya SATU file yang diupload: Upload Data Streamlit (EAS_Detail_Site_All, sheet "Detail Site").
+//   1. ACH VALIDASI dulu: site yang kolom Date Revisi-nya = tanggal upload terpilih DAN Action Needed-nya = Done
+//      dicocokkan dengan data TERAKHIR yang tersimpan (upload sebelumnya) untuk tahu prioritasnya SEBELUM
+//      berubah ke Done (di file hari ini Final Priority-nya sudah Done, jadi tidak bisa dibaca dari sana).
+//   2. Setelah itu BASELINE diperbarui dari file yang sama: site yang belum Done
+//      (termasuk yang sudah ber-Date Revisi, lihat BASELINE_SKIP_REVISED), lalu disimpan untuk dipakai upload berikutnya.
 //
-// Done = Total site - Baseline hari ini (Final Priority Streamlit sudah memuat site yang selesai kemarin,
+// Done = Total site - Baseline hari ini (data Streamlit sudah memuat site yang selesai/direvisi hari ini,
 // jadi Ach Validasi TIDAK ditambahkan lagi ke Done supaya tidak dobel).
 
 export const CATEGORIES = [
@@ -43,6 +45,13 @@ export const DEFAULT_TARGETS = {
 
 export const DONE_RANK = 99
 
+// Aturan baseline (posisi pada tanggal upload terpilih): semua site yang belum Done (Final Priority P1..P7)
+// dihitung baseline, termasuk yang sudah punya Date Revisi (mis. Action Needed "Need Re visit"). Ditambah site
+// yang di file sudah Done tetapi Date Revisi-nya LEBIH BARU dari tanggal upload terpilih (belum Done pada tanggal
+// itu); prioritasnya dipakai yang terakhir sebelum Done dari upload sebelumnya (buildPriorityIndex).
+// Ubah ke true kalau yang sudah ber-Date Revisi tidak boleh masuk baseline.
+export const BASELINE_SKIP_REVISED = false
+
 export function nopKey(name) {
   return (name ?? '').toString().trim().replace(/\s+/g, ' ').toUpperCase()
 }
@@ -60,15 +69,15 @@ export function normalizeCategory(value) {
 }
 
 /**
- * "Done" -> DONE_RANK, "P3" -> 3, "P3+P7" -> 3 (diambil yang paling kecil, sama seperti
- * baris pertama pada VLOOKUP), selain itu null.
+ * "Done" -> DONE_RANK, "P3" -> 3. Kalau isinya gabungan, mis. "P2+P7", yang diambil hanya yang
+ * DEPAN (-> 2), bukan yang terkecil. Selain itu null.
  */
 export function priorityRank(value) {
   const v = (value ?? '').toString().trim().toUpperCase()
   if (!v) return null
-  if (v === 'DONE') return DONE_RANK
-  const nums = [...v.matchAll(/P\s*([1-7])/g)].map((m) => Number(m[1]))
-  return nums.length ? Math.min(...nums) : null
+  const m = v.match(/DONE|P\s*([1-7])/)
+  if (!m) return null
+  return m[0] === 'DONE' ? DONE_RANK : Number(m[1])
 }
 
 export function bucketOfRank(rank) {
@@ -132,20 +141,35 @@ export function indexBaselineSites(easSites) {
 }
 
 /**
- * ACH VALIDASI: untuk tiap site yang Date Revisi-nya H-1 di File EAS (terisi = dikerjakan = Ach), cari
- * prioritasnya di baseline TERAKHIR yang tersimpan (sebelum berubah ke Done).
+ * Peta "SITEID|kategori" -> { nopKey, nop, regional, rank } dari SEMUA record upload sebelumnya (urut lama ke baru,
+ * yang terbaru menimpa). Hasilnya = prioritas TERAKHIR sebelum site itu berubah jadi Done, karena site yang sudah Done
+ * tidak muncul lagi di daftar terbuka record yang lebih baru sehingga catatan lamanya tetap terpakai.
+ * @param records record history (butuh dateISO dan easSites)
+ */
+export function buildPriorityIndex(records) {
+  const index = new Map()
+  const ordered = [...(records || [])].filter((r) => r?.easSites).sort((a, b) => a.dateISO.localeCompare(b.dateISO))
+  for (const r of ordered) {
+    for (const [k, v] of indexBaselineSites(r.easSites)) index.set(k, v)
+  }
+  return index
+}
+
+/**
+ * ACH VALIDASI: untuk tiap site yang Date Revisi-nya = tanggal upload dan Action Needed-nya Done, cari
+ * prioritasnya di data upload TERAKHIR yang tersimpan (sebelum berubah ke Done).
  * Site yang tidak ada di baseline itu (mis. sudah Done sejak lama) dilewati.
  *
- * @param revisedDone [{ site, cat }]  hasil parseManualValidation
- * @param prevSites   easSites dari record baseline sebelumnya (atau null kalau belum ada)
+ * @param revisedDone [{ site, cat }]  hasil parseEasDetail (Date Revisi = tanggal upload & Action Needed Done)
+ * @param priorityIndex  hasil buildPriorityIndex (kosong kalau belum ada upload sebelumnya)
  * @returns { byNop, matched, unmatched }
  */
-export function computeAch({ revisedDone, prevSites }) {
+export function computeAch({ revisedDone, priorityIndex }) {
   const byNop = {}
   let matched = 0
   let unmatched = 0
-  if (!prevSites) return { byNop, matched, unmatched: revisedDone.length }
-  const index = indexBaselineSites(prevSites)
+  const index = priorityIndex || new Map()
+  if (!index.size) return { byNop, matched, unmatched: revisedDone.length }
   for (const r of revisedDone) {
     const hit = index.get(`${r.site}|${r.cat}`)
     const bucket = hit && bucketOfRank(hit.rank)
@@ -167,7 +191,7 @@ export function computeAch({ revisedDone, prevSites }) {
 
 /**
  * @param baseline  [{ regional, nop, extended:{ total, notDone:{P1,'P2-P5',P6,P7} }, quickwin:{..} }]  (Streamlit hari ini)
- * @param ach       { [nopKey]: { nop, regional, extended:{..buckets}, quickwin:{..} } }                 (computeAch dari File EAS)
+ * @param ach       { [nopKey]: { nop, regional, extended:{..buckets}, quickwin:{..} } }                 (computeAch)
  * @returns { extended: Report, quickwin: Report }  Report = { area, regionals: [{ regional, ...row, nops: [row] }] }
  */
 export function buildEasReport({ baseline, ach = {}, targets = DEFAULT_TARGETS }) {
@@ -222,11 +246,4 @@ export function buildEasReport({ baseline, ach = {}, targets = DEFAULT_TARGETS }
     out[cat.key] = { area: finalizeRow({ ...sumRaw(all), label: 'Area 1' }), regionals }
   }
   return out
-}
-
-export function revisiDateOf(reportDateISO) {
-  // Tanggal report - 1 hari (H-1), dihitung tanpa timezone supaya tidak bergeser.
-  const [y, m, d] = reportDateISO.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d - 1))
-  return dt.toISOString().slice(0, 10)
 }

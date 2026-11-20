@@ -1003,16 +1003,9 @@
 
 /* ---------- Tabel EAS Extended / Quickwin (Report Daily EAS) ---------- */
 
-/* Halaman EAS & VSWR: 3 dropzone sejajar dalam satu baris (PM Tracking tetap 2 kolom). */
-.eas-vswr .dropzones.dropzones--three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+/* Halaman EAS & VSWR: 2 dropzone (Data Streamlit + VSWR) sejajar; hint di bawahnya lebih rapat. */
+.eas-vswr .dropzones.dropzones--two {
   margin-bottom: 10px;
-}
-
-@media (max-width: 620px) {
-  .eas-vswr .dropzones.dropzones--three {
-    grid-template-columns: 1fr;
-  }
 }
 
 .eas-vswr .upload-hint {

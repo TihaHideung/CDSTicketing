@@ -29,7 +29,7 @@ function vswrPriorityPct(closedP, openP) {
 
 /**
  * Menghitung semua angka yang dibutuhkan app dari laporan EAS (Extended / Quickwin, lihat
- * easReport.js) dan pivot VSWR. KEDUANYA OPSIONAL: EAS (File EAS + Upload Data Streamlit)
+ * easReport.js) dan pivot VSWR. KEDUANYA OPSIONAL: EAS (Upload Data Streamlit)
  * dan VSWR boleh diupload terpisah, jadi bagian yang belum ada bernilai null.
  *
  * Persentase EAS = Done / Total site (Ach% pada tabel Report Daily EAS).

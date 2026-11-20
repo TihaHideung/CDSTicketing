@@ -298,23 +298,36 @@ export default function ProgressTable({ table, easReport, easInfo, hasVswr = tru
         <p className="eas-note eas-note--warn">
           Belum ada baseline sebelumnya, jadi Ach Validasi masih kosong. Baseline hari ini sudah tersimpan
           ({easInfo.baselineStats?.open?.toLocaleString('id-ID')} site terbuka dari{' '}
-          {easInfo.baselineStats?.sites?.toLocaleString('id-ID')} site) dan akan dipakai untuk mengisi Ach Validasi
-          pada upload berikutnya.
+          {easInfo.baselineStats?.sites?.toLocaleString('id-ID')} Site ID unik
+          {easInfo.baselineStats?.duplicates > 0 && <>, {easInfo.baselineStats.duplicates.toLocaleString('id-ID')} baris duplikat dihapus</>}) dan akan
+          dipakai untuk mengisi Ach Validasi pada upload berikutnya.
         </p>
       ) : (
         <p className={`eas-note ${easInfo.matched ? '' : 'eas-note--warn'}`}>
           Ach Validasi: <strong>{easInfo.matched}</strong> site Date Revisi{' '}
-          <strong>{easInfo.revisiDateLabel}</strong> yang terisi di File EAS (Manual Validation) dihitung Ach, prioritas awalnya dari baseline Streamlit{' '}
+          <strong>{easInfo.revisiDateLabel}</strong> dengan Action Needed Done dihitung Ach, prioritas awalnya dari data upload sebelumnya{' '}
           {dmy(easInfo.baselineFromDateISO)}.
-          {easInfo.unmatched > 0 && <> {easInfo.unmatched} site tidak ada di baseline tersebut (dilewati).</>}
+          {easInfo.revisedPending > 0 && <> {easInfo.revisedPending} site ber-Date Revisi tanggal tersebut tetapi Action Needed belum Done (belum dihitung).</>}
+          {easInfo.unmatched > 0 && <> {easInfo.unmatched} site tidak ada di data upload sebelumnya (dilewati).</>}
           {!easInfo.matched && easInfo.availableDates?.length > 0 && (
             <>
               {' '}
-              Tanggal Date Revisi terakhir di file:{' '}
+              Tanggal Date Revisi (Action Needed Done) terakhir di file:{' '}
               {easInfo.availableDates.map((d) => `${dmy(d.dateISO)} (${d.count})`).join(', ')}.
             </>
           )}{' '}
-          Baseline = {easInfo.baselineStats?.open?.toLocaleString('id-ID')} site terbuka per Final Priority Streamlit{easInfo.snapshotLabel ? ` (${easInfo.snapshotLabel})` : ''}.
+          Baseline = {easInfo.baselineStats?.open?.toLocaleString('id-ID')} site belum Done, serta site Done ber-Date Revisi setelah tanggal ini (Final Priority Streamlit{easInfo.snapshotLabel ? ` ${easInfo.snapshotLabel}` : ''}).
+          {easInfo.futureDone > 0 && (
+            <> {easInfo.futureDone.toLocaleString('id-ID')} site sudah Done tetapi Date Revisi-nya setelah tanggal ini, tetap masuk baseline dengan prioritas sebelum Done.</>
+          )}
+          {easInfo.futureDoneUnresolved > 0 && (
+            <> {easInfo.futureDoneUnresolved.toLocaleString('id-ID')} site serupa tidak ditemukan prioritas lamanya di upload sebelumnya (tidak dihitung).</>
+          )}
+          {easInfo.baselineStats?.revisedOpen > 0 && (
+            <> {easInfo.baselineStats.revisedOpen.toLocaleString('id-ID')} site belum Done tetapi sudah ber-Date Revisi tidak masuk baseline.</>
+          )}{' '}
+          Total {easInfo.baselineStats?.sites?.toLocaleString('id-ID')} Site ID unik
+          {easInfo.baselineStats?.duplicates > 0 && <> ({easInfo.baselineStats.duplicates.toLocaleString('id-ID')} baris duplikat dihapus)</>}.
         </p>
       )
     ) : null
@@ -338,8 +351,7 @@ export default function ProgressTable({ table, easReport, easInfo, hasVswr = tru
           <section className="panel" key={cat.key}>
             <h2 className="panel__title">Validasi EAS {cat.label}</h2>
             <div className="placeholder">
-              Data EAS {cat.label} untuk tanggal ini belum ada. Upload File EAS dan Upload Data Streamlit
-              bersamaan lalu klik Upload Data.
+              Data EAS {cat.label} untuk tanggal ini belum ada. Upload Data Streamlit lalu klik Upload Data.
             </div>
           </section>
         )

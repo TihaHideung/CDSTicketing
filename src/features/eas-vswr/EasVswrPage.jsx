@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { parseEasDetail } from './lib/parseEasDetail.js'
-import { parseManualValidation } from './lib/parseManualValidation.js'
-import { buildEasReport, computeAch, revisiDateOf } from './lib/easReport.js'
+import { buildEasReport, buildPriorityIndex, computeAch } from './lib/easReport.js'
 import { parseVSWR } from './lib/parseVSWR.js'
 import { computeMetrics } from './lib/metrics.js'
 import { buildSummaryText, hasVswrData } from './lib/buildSummary.js'
@@ -29,12 +28,11 @@ import './eas-vswr.css'
 const AREA_LABEL = 'Area 1'
 
 export default function EasVswrPage() {
-  const [easFile, setEasFile] = useState(null)
   const [vswrFile, setVswrFile] = useState(null)
   const [detailFile, setDetailFile] = useState(null)
   const [dateISO, setDateISO] = useState(todayISO())
-  // Date Revisi untuk Ach Validasi EAS selalu otomatis = tanggal upload - 1 hari (H-1).
-  const revisiDateISO = revisiDateOf(dateISO)
+  // Date Revisi untuk Ach Validasi EAS = tanggal upload itu sendiri (bukan H-1).
+  const revisiDateISO = dateISO
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -72,25 +70,22 @@ export default function EasVswrPage() {
     }
   }, [])
 
-  // File EAS + Upload Data Streamlit (satu paket) dan File VSWR boleh diupload terpisah.
-  // Upload di tanggal yang sama MENGGANTI bagiannya saja (EAS mengganti EAS, VSWR mengganti VSWR);
+  // Upload Data Streamlit (EAS) dan File VSWR boleh diupload terpisah.
+  // Upload di tanggal yang sama MENGGANTI bagiannya saja (Streamlit mengganti EAS, VSWR mengganti VSWR);
   // bagian yang tidak diupload dipertahankan dari record tanggal itu.
   //
-  // Urutan kerja EAS (penting):
-  //   1) ACH VALIDASI dulu: site ber-Date Revisi H-1 di File EAS (Manual Validation; terisi = Ach, status Done tidak dicek)
-  //      dicocokkan dengan baseline TERAKHIR yang tersimpan, supaya prioritas sebelum berubah ke Done diketahui.
-  //   2) Lalu BASELINE diperbarui dari Upload Data Streamlit hari ini (site yang masih terbuka per
-  //      Final Priority) dan disimpan (easSites) untuk upload berikutnya.
-  // Yang disimpan seperlunya: tabel EAS hasil hitung, catatan, dan daftar Site ID terbuka.
+  // EAS hanya butuh SATU file: Upload Data Streamlit (EAS_Detail_Site_All). Urutan kerjanya (penting):
+  //   1) ACH VALIDASI dulu: site ber-Date Revisi = tanggal upload terpilih DAN Action Needed = Done di file itu
+  //      dicocokkan dengan data upload TERAKHIR sebelumnya, supaya prioritas sebelum berubah ke Done diketahui.
+  //   2) Lalu BASELINE diperbarui dari file yang sama (semua site belum Done;
+  //      Final Priority gabungan seperti "P2+P7" memakai yang depan) dan disimpan (easSites) untuk upload berikutnya.
+  // Yang disimpan seperlunya: tabel EAS hasil hitung, catatan, dan daftar Site ID baseline.
   const handleUpload = useCallback(async () => {
     setError('')
     setLoading(true)
     try {
-      const hasEasPair = Boolean(easFile && detailFile)
-      if (Boolean(easFile) !== Boolean(detailFile)) {
-        throw new Error('File EAS dan Upload Data Streamlit harus diupload bersamaan.')
-      }
-      if (!hasEasPair && !vswrFile) throw new Error('Pilih file yang akan diupload.')
+      const hasEas = Boolean(detailFile)
+      if (!hasEas && !vswrFile) throw new Error('Pilih file yang akan diupload.')
 
       // Beri kesempatan React menampilkan status "Memproses…" sebelum parsing berat dimulai.
       await new Promise((resolve) => setTimeout(resolve, 30))
@@ -105,30 +100,35 @@ export default function EasVswrPage() {
         vswr = parseVSWR(XLSX.read(await vswrFile.arrayBuffer(), { type: 'array' }))
       }
 
-      if (hasEasPair) {
-        const [easBuf, detailBuf] = await Promise.all([easFile.arrayBuffer(), detailFile.arrayBuffer()])
+      if (hasEas) {
+        const detailBuf = await detailFile.arrayBuffer()
 
-        // 1) Ach Validasi: File EAS / Manual Validation (Date Revisi H-1 + Done) x baseline upload sebelumnya.
+        // Satu file dibaca sekali: baseline hari ini + daftar site ber-Date Revisi (tanggal upload) & Action Needed Done.
+        // Prioritas terakhir sebelum Done diambil dari SEMUA upload sebelum tanggal ini (yang terbaru menang).
+        const priorityIndex = buildPriorityIndex(history.filter((r) => r.dateISO < dateISO))
+        const parsed = parseEasDetail(detailBuf, { areaLabel: AREA_LABEL, revisiDateISO, priorityIndex })
+
+        // 1) Ach Validasi: site Date Revisi tanggal upload & Action Needed Done x data upload sebelumnya (prioritas awal sebelum jadi Done).
         const prev = getPreviousEasRecord(history, dateISO)
-        const manual = parseManualValidation(easBuf, { revisiDateISO, areaLabel: AREA_LABEL })
-        const ach = computeAch({ revisedDone: manual.revisedDone, prevSites: prev?.easSites ?? null })
+        const ach = computeAch({ revisedDone: parsed.revisedDone, priorityIndex })
 
-        // 2) Baseline baru: site terbuka (Final Priority P1..P7) dari Upload Data Streamlit hari ini.
-        const baseline = parseEasDetail(detailBuf, { areaLabel: AREA_LABEL })
-
-        easReport = buildEasReport({ baseline: baseline.nops, ach: ach.byNop })
-        easSites = baseline.sites
+        // 2) Baseline baru: semua site belum Done + site Done ber-Date Revisi setelah tanggal upload, prioritas lama (Final Priority P1..P7, ambil yang depan).
+        easReport = buildEasReport({ baseline: parsed.nops, ach: ach.byNop })
+        easSites = parsed.sites
         easInfo = {
           revisiDateISO,
           revisiDateLabel: isoToShortLabel(revisiDateISO),
-          revisedTotal: manual.revisedTotal, // site ber-Date Revisi H-1 di File EAS
-          revisedDone: manual.revisedDone.length, // sama dengan revisedTotal (terisi = Ach)
+          revisedTotal: parsed.revisedTotal, // site ber-Date Revisi tanggal upload & Action Needed Done
+          futureDone: parsed.futureDone, // Done di file tapi Date Revisi > tanggal upload, tetap baseline
+          futureDoneUnresolved: parsed.futureDoneUnresolved,
+          revisedPending: parsed.revisedPending, // ber-Date Revisi tanggal upload tapi Action Needed belum Done
+          revisedDone: parsed.revisedDone.length, // sama dengan revisedTotal (terisi = Ach)
           matched: ach.matched, // ... yang prioritas awalnya ditemukan di baseline sebelumnya
           unmatched: ach.unmatched,
           baselineFromDateISO: prev?.dateISO ?? null, // tanggal baseline yang dipakai; null = belum ada
-          availableDates: manual.availableDates,
-          snapshotLabel: baseline.snapshotLabel,
-          baselineStats: baseline.stats,
+          availableDates: parsed.availableDates,
+          snapshotLabel: parsed.snapshotLabel,
+          baselineStats: parsed.stats,
         }
       }
 
@@ -156,7 +156,6 @@ export default function EasVswrPage() {
       setSelectedDateISO(dateISO)
 
       // kosongkan slot upload supaya panel siap untuk upload berikutnya
-      setEasFile(null)
       setVswrFile(null)
       setDetailFile(null)
     } catch (err) {
@@ -165,7 +164,7 @@ export default function EasVswrPage() {
     } finally {
       setLoading(false)
     }
-  }, [easFile, vswrFile, detailFile, dateISO, revisiDateISO, history])
+  }, [vswrFile, detailFile, dateISO, revisiDateISO, history])
 
   const selectedRecord = useMemo(
     () => (selectedDateISO ? getRecord(history, selectedDateISO) : null),
@@ -205,10 +204,8 @@ export default function EasVswrPage() {
 
         <div className="layout">
           <UploadPanel
-            easFile={easFile}
             vswrFile={vswrFile}
             detailFile={detailFile}
-            onEasFile={setEasFile}
             onVswrFile={setVswrFile}
             onDetailFile={setDetailFile}
             dateISO={dateISO}
