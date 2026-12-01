@@ -10,14 +10,39 @@
 }
 
 .pm-tracking .pmtable {
-  min-width: 1280px;
+  min-width: 1180px;
   font-size: 12px;
 }
 
 .pm-tracking .pmtable thead th {
   white-space: normal;
   line-height: 1.25;
-  min-width: 58px;
+}
+
+/* Kolom hitungan (#Ticket s/d Gap Closed): dipadatkan, font kecil */
+.pm-tracking .pmtable thead th.pmtable__h-count {
+  min-width: 44px;
+  padding: 6px 3px;
+  font-size: 10.5px;
+}
+
+.pm-tracking .pmtable tbody td.pmtable__num {
+  padding: 6px 4px;
+  font-size: 11px;
+}
+
+/* Kolom persen (% Visit s/d % Not Yet Closed): jadi sorotan, font lebih besar */
+.pm-tracking .pmtable thead th.pmtable__h-pct {
+  min-width: 92px;
+  padding: 8px 8px;
+  font-size: 13px;
+}
+
+.pm-tracking .pmtable tbody td.pmtable__pct,
+.pm-tracking .pmtable .pmtable__pct-total {
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .pm-tracking .pmtable__title {

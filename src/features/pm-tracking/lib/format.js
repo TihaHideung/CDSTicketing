@@ -24,3 +24,6 @@ export function periodFileLabel(period, fallbackISO) {
 
 // Persen dengan 2 desimal (titik), sama seperti teks summary EAS & VSWR.
 export const fmtPct = (v) => (Number.isFinite(v) ? `${v.toFixed(2)}%` : '-')
+
+// % Not Yet Closed = 100% - % Closed. Dihitung dari % Closed supaya data riwayat lama tetap bisa dipakai.
+export const pctNotClosedOf = (row) => (Number.isFinite(row?.pctClosed) ? 100 - row.pctClosed : null)

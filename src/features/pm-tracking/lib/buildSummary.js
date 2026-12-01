@@ -1,4 +1,4 @@
-import { periodLabel } from './format.js'
+import { periodLabel, pctNotClosedOf } from './format.js'
 
 // Format teks mengikuti contoh dari pengguna: satu teks untuk Site dan satu untuk
 // Genset (dipisah), masing-masing berisi Overview, per regional, total area, dan Catatan.
@@ -16,6 +16,15 @@ function pctTotal(v) {
 }
 const pctInt = (v) => `${Number.isFinite(v) ? Math.round(v) : 0}%`
 
+// % Not Yet Closed = 100% - % Closed. Nilai 99% sampai 100% (tapi belum 100) dibuat 1 desimal
+// supaya tidak tampil "100%" padahal sudah ada yang Closed.
+function pctNot(row) {
+  const v = pctNotClosedOf(row)
+  if (!Number.isFinite(v)) return '0%'
+  if (v > 99 && v < 100) return `${v.toFixed(1).replace('.', ',')}%`
+  return `${Math.round(v)}%`
+}
+
 const titleCase = (s) =>
   s
     .toLowerCase()
@@ -29,9 +38,11 @@ function joinId(list) {
   return `${list.slice(0, -1).join(', ')} dan ${list[list.length - 1]}`
 }
 
-// Penanda status per NOP / regional berdasarkan % Closed.
+// Penanda status per NOP / regional berdasarkan % Closed (ambang sama dengan warna tabel):
+// di atas 85 hijau, 75 sampai 85 oranye, 50 sampai 75 kuning, di bawah 50 merah.
 function dot(pctClosed) {
-  if (Number.isFinite(pctClosed) && pctClosed >= 80) return '🟢'
+  if (Number.isFinite(pctClosed) && pctClosed > 85) return '🟢'
+  if (Number.isFinite(pctClosed) && pctClosed >= 75) return '🟠'
   if (Number.isFinite(pctClosed) && pctClosed >= 50) return '🟡'
   return '🔴'
 }
@@ -40,6 +51,7 @@ function overviewLines(kind, g) {
   const lines = [
     '🎯 Overview',
     `Scope: ${num(g.scope)} | Closed: ${num(g.closed)} (${pctTotal(g.pctClosed)})`,
+    `Not Yet Closed: ${num(g.gapClosed)} (${pctNot(g)})`,
     `Gap Scope → Closed: ${num(g.gapClosed)}`,
   ]
   if (kind === 'genset') {
@@ -73,9 +85,9 @@ function regionalBlock(reg) {
     DIV,
     ...sortedNops(reg).map(
       (n) =>
-        `${dot(n.pctClosed)} ${nopName(n.nop)} : Scope ${num(n.scope)} | Visit ${pctInt(n.pctVisit)} | Closed ${num(n.closed)} (${pctInt(n.pctClosed)})`
+        `${dot(n.pctClosed)} ${nopName(n.nop)} : Scope ${num(n.scope)} | Visit ${pctInt(n.pctVisit)} | Closed ${num(n.closed)} (${pctInt(n.pctClosed)}) | Not Yet Closed ${pctNot(n)}`
     ),
-    `Subtotal : Scope ${num(t.scope)} | Closed ${num(t.closed)}`,
+    `Subtotal : Scope ${num(t.scope)} | Closed ${num(t.closed)} | Not Yet Closed ${num(t.gapClosed)} (${pctNot(t)})`,
     '',
   ]
 }
@@ -199,7 +211,7 @@ function buildOne(kind, table, siteTable, { areaLabel, dateISO }) {
   for (const reg of table.regionals) lines.push(...regionalBlock(reg))
   lines.push(
     DIV,
-    `🎯 TOTAL ${areaLabel.toUpperCase()} : Scope ${num(g.scope)} | Closed ${num(g.closed)} (${pctTotal(g.pctClosed)})`,
+    `🎯 TOTAL ${areaLabel.toUpperCase()} : Scope ${num(g.scope)} | Closed ${num(g.closed)} (${pctTotal(g.pctClosed)}) | Not Yet Closed ${num(g.gapClosed)} (${pctNot(g)})`,
     DIV,
     '',
     '📌 Catatan:'

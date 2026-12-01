@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
-import { relativeHeatColorCss, columnRange } from '../../eas-vswr/lib/colorScale.js'
-import { timestampToWIB, periodLabel } from '../lib/format.js'
+import { timestampToWIB, periodLabel, pctNotClosedOf } from '../lib/format.js'
 
 const HEADERS = [
   ['#Ticket', 'ticket'],
@@ -34,15 +33,28 @@ const SUMMARY = [
 ]
 const PCT = [
   ['pctVisit', '% Visit'],
-  ['pctSubmit', '% Submit'],
   ['pctClosed', '% Closed'],
+  ['pctNotClosed', '% Not Yet Closed'],
 ]
 
-function PctCell({ value, range }) {
-  if (!Number.isFinite(value)) return <td className="ptable__cell ptable__cell--empty">-</td>
-  const bg = range ? relativeHeatColorCss(value, range.min, range.max) : null
+const pctValue = (row, key) => (key === 'pctNotClosed' ? pctNotClosedOf(row) : row[key])
+
+// Warna tetap per ambang: >85 hijau, 75-85 oranye, 50-75 kuning, <50 merah.
+function pctColor(v) {
+  if (!Number.isFinite(v)) return null
+  if (v > 85) return '#63BE7B'
+  if (v >= 75) return '#F8A44C'
+  if (v >= 50) return '#FFEB84'
+  return '#F8696B'
+}
+
+function PctCell({ row, pKey }) {
+  const value = pctValue(row, pKey)
+  if (!Number.isFinite(value)) return <td className="ptable__cell pmtable__pct ptable__cell--empty">-</td>
+  // % Not Yet Closed ikut warna % Closed, jadi dua kolom itu terbaca sepasang.
+  const bg = pctColor(pKey === 'pctNotClosed' ? row.pctClosed : value)
   return (
-    <td className="ptable__cell" style={bg ? { background: bg } : undefined}>
+    <td className="ptable__cell pmtable__pct" style={bg ? { background: bg } : undefined}>
       {value.toFixed(2)}%
     </td>
   )
@@ -118,22 +130,17 @@ export default function PmTable({ kind, table, dateLabel, generatedAt, dateISO }
                 <th>Regional</th>
                 <th>NOP</th>
                 {HEADERS.map(([label, key]) => (
-                  <th key={key}>{label}</th>
+                  <th key={key} className="pmtable__h-count">{label}</th>
                 ))}
                 {PCT.map(([key, label]) => (
-                  <th key={key}>{label}</th>
+                  <th key={key} className="pmtable__h-pct">{label}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {table.regionals.map((reg) => {
-                const ranges = Object.fromEntries(
-                  PCT.map(([key]) => [key, columnRange(reg.nops.map((n) => n[key]))])
-                )
                 const band = { background: `#${reg.color}` }
-                return (
-                  <RegionalGroup key={reg.regional} reg={reg} ranges={ranges} band={band} />
-                )
+                return <RegionalGroup key={reg.regional} reg={reg} band={band} />
               })}
               <tr className="pmtable__spacer">
                 <td colSpan={18} />
@@ -174,7 +181,7 @@ export default function PmTable({ kind, table, dateLabel, generatedAt, dateISO }
   )
 }
 
-function RegionalGroup({ reg, ranges, band }) {
+function RegionalGroup({ reg, band }) {
   return (
     <>
       {reg.nops.map((nop, i) => (
@@ -187,18 +194,21 @@ function RegionalGroup({ reg, ranges, band }) {
           <td className="ptable__nop">{nop.nop}</td>
           <CountCells row={nop} />
           {PCT.map(([key]) => (
-            <PctCell key={key} value={nop[key]} range={ranges[key]} />
+            <PctCell key={key} row={nop} pKey={key} />
           ))}
         </tr>
       ))}
       <tr className="pmtable__regional-total" style={band}>
         <td>Grand Total</td>
         <CountCells row={reg.total} />
-        {PCT.map(([key]) => (
-          <td key={key} className="pmtable__pct-total">
-            {Number.isFinite(reg.total[key]) ? `${reg.total[key].toFixed(2)}%` : '-'}
-          </td>
-        ))}
+        {PCT.map(([key]) => {
+          const v = pctValue(reg.total, key)
+          return (
+            <td key={key} className="pmtable__pct-total">
+              {Number.isFinite(v) ? `${v.toFixed(2)}%` : '-'}
+            </td>
+          )
+        })}
       </tr>
     </>
   )

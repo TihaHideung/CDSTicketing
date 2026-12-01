@@ -1,10 +1,13 @@
-import { isoToShortLabel } from './format.js'
+import { isoToShortLabel, pctNotClosedOf } from './format.js'
 
 export const COMPARE_METRICS = [
   { key: 'visit', label: '% Visit', field: 'pctVisit' },
-  { key: 'submit', label: '% Submit', field: 'pctSubmit' },
   { key: 'closed', label: '% Closed', field: 'pctClosed' },
+  // Turun = bagus, jadi tampilan warna/panahnya dibalik.
+  { key: 'notClosed', label: '% Not Yet Closed', field: 'pctNotClosed', inverse: true },
 ]
+
+const valueOf = (row, field) => (field === 'pctNotClosed' ? pctNotClosedOf(row) : row?.[field])
 
 // Selisih di bawah ini (poin persentase) dianggap tetap.
 const FLAT_EPSILON = 0.005
@@ -14,8 +17,8 @@ function daysBetween(isoA, isoB) {
 }
 
 function diff(cur, prev, field) {
-  const now = cur?.[field]
-  const before = prev?.[field]
+  const now = valueOf(cur, field)
+  const before = valueOf(prev, field)
   if (!Number.isFinite(now) || !Number.isFinite(before)) return null
   const raw = now - before
   return { now, prev: before, delta: Math.abs(raw) < FLAT_EPSILON ? 0 : raw }

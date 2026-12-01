@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs'
-import { periodLabel, periodFileLabel } from './format.js'
+import { periodLabel, periodFileLabel, pctNotClosedOf } from './format.js'
 
 // Layout sheet "Summary NOP" mengikuti file MSMG_Area1: tabel mulai di kolom C,
 // Site di atas, Genset di bawahnya. Angka di tabel berupa rumus COUNTIFS ke sheet
@@ -33,9 +33,10 @@ const HEADERS = [
   'GAP \nProgress\n(Scope - Activity)',
   'GAP \nClosed\n(Scope - Closed)',
   '% VISIT\n(Activity / Scope)',
-  '% SUBMIT\n(Submit / Scope)',
   '% Closed\n(Closed / Scope)',
+  '% Not Yet Closed\n(100% - Closed)',
 ]
+const PCT_START = 15 // indeks HEADERS kolom persen pertama (% Visit)
 
 // Kolom E..O: field hitungan + status yang dicari di sheet data (null = rumus lain).
 const COUNT_COLS = [
@@ -79,7 +80,8 @@ function writeHeaderRow(ws, row, color) {
   HEADERS.forEach((label, i) => {
     const cell = ws.getCell(row, 4 + i)
     cell.value = label
-    style(cell, { size: 14, bold: true, fillStyle: fill(color), wrap: true })
+    // kolom hitungan dibuat kecil, kolom persen jadi sorotan
+    style(cell, { size: i >= PCT_START ? 14 : 12, bold: true, fillStyle: fill(color), wrap: true })
   })
   ws.getRow(row).height = 54.6
 }
@@ -89,8 +91,8 @@ function pctFormulas(row, grandRow = false) {
   const scope = `G${row}`
   return [
     `IFERROR((SUM(J${row}:O${row}))/${scope},"-")`,
-    `IFERROR(K${row}/${scope},"-")`,
     `IFERROR(M${row}/${scope},"-")`,
+    `IFERROR(1-M${row}/${scope},"-")`,
   ]
 }
 
@@ -137,20 +139,20 @@ function writeSection(ws, startRow, kind, table, sheetName, colRef) {
         else if (field === 'ticket') formula = crit(reg.regional, nop.nop, null)
         else formula = crit(reg.regional, nop.nop, status)
         cell.value = { formula, result: nop[field] }
-        style(cell, { fillStyle: FILL_DATA })
+        style(cell, { size: 14, fillStyle: FILL_DATA })
       }
       ws.getCell(r, 16).value = { formula: `G${r}-(SUM(J${r}:O${r}))`, result: nop.gapProgress }
       ws.getCell(r, 17).value = { formula: `G${r}-M${r}`, result: nop.gapClosed }
-      style(ws.getCell(r, 16), { fillStyle: FILL_GAP })
-      style(ws.getCell(r, 17), { fillStyle: FILL_GAP })
-      const [fv, fs, fc] = pctFormulas(r)
+      style(ws.getCell(r, 16), { size: 14, fillStyle: FILL_GAP })
+      style(ws.getCell(r, 17), { size: 14, fillStyle: FILL_GAP })
+      const [fv, fc, fn] = pctFormulas(r)
       ;[
         [18, fv, nop.pctVisit],
-        [19, fs, nop.pctSubmit],
-        [20, fc, nop.pctClosed],
+        [19, fc, nop.pctClosed],
+        [20, fn, pctNotClosedOf(nop)],
       ].forEach(([c, f, v]) => {
         ws.getCell(r, c).value = { formula: f, result: fraction(v) }
-        style(ws.getCell(r, c), { numFmt: '0.0%' })
+        style(ws.getCell(r, c), { size: 18, bold: true, numFmt: '0.00%' })
       })
       ws.getRow(r).height = 21.9
       r++
@@ -162,20 +164,20 @@ function writeSection(ws, startRow, kind, table, sheetName, colRef) {
     style(ws.getCell(r, 4), { bold: true, fillStyle: fill(reg.color) })
     for (const { col, field } of COUNT_COLS) {
       ws.getCell(r, col).value = { formula: `SUM(${A(col)}${nopStart}:${A(col)}${nopEnd})`, result: reg.total[field] }
-      style(ws.getCell(r, col), { bold: true, fillStyle: fill(reg.color) })
+      style(ws.getCell(r, col), { size: 14, bold: true, fillStyle: fill(reg.color) })
     }
     ws.getCell(r, 16).value = { formula: `SUM(P${nopStart}:P${nopEnd})`, result: reg.total.gapProgress }
     ws.getCell(r, 17).value = { formula: `SUM(Q${nopStart}:Q${nopEnd})`, result: reg.total.gapClosed }
-    style(ws.getCell(r, 16), { bold: true, fillStyle: fill(reg.color) })
-    style(ws.getCell(r, 17), { bold: true, fillStyle: fill(reg.color) })
-    const [tv, ts, tc] = pctFormulas(r)
+    style(ws.getCell(r, 16), { size: 14, bold: true, fillStyle: fill(reg.color) })
+    style(ws.getCell(r, 17), { size: 14, bold: true, fillStyle: fill(reg.color) })
+    const [tv, tc, tn] = pctFormulas(r)
     ;[
       [18, tv, reg.total.pctVisit],
-      [19, ts, reg.total.pctSubmit],
-      [20, tc, reg.total.pctClosed],
+      [19, tc, reg.total.pctClosed],
+      [20, tn, pctNotClosedOf(reg.total)],
     ].forEach(([c, f, v]) => {
       ws.getCell(r, c).value = { formula: f, result: fraction(v) }
-      style(ws.getCell(r, c), { bold: true, fillStyle: fill(reg.color), numFmt: '0.0%' })
+      style(ws.getCell(r, c), { size: 18, bold: true, fillStyle: fill(reg.color), numFmt: '0.00%' })
     })
     ws.getRow(r).height = 21.9
     totalRows.push(r)
@@ -185,16 +187,22 @@ function writeSection(ws, startRow, kind, table, sheetName, colRef) {
     ws.getCell(blockTop, 3).value = reg.label
     style(ws.getCell(blockTop, 3), { size: 15, bold: true, fillStyle: fill(reg.color) })
 
-    // skala warna merah-kuning-hijau untuk kolom persen, per regional
-    for (const c of ['R', 'S', 'T']) {
+    // warna tetap per ambang: >85 hijau, 75-85 oranye, 50-75 kuning, <50 merah.
+    // % Not Yet Closed (T) mengikuti warna % Closed (S). Sel "-" (teks) tidak diwarnai.
+    for (const [c, src] of [['R', 'R'], ['S', 'S'], ['T', 'S']]) {
+      const top = `${src}${nopStart}`
+      const rule = (cond, argb) => ({
+        type: 'expression',
+        formulae: [`AND(ISNUMBER(${top}),${cond})`],
+        style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb } } },
+      })
       ws.addConditionalFormatting({
         ref: `${c}${nopStart}:${c}${nopEnd}`,
         rules: [
-          {
-            type: 'colorScale',
-            cfvo: [{ type: 'min' }, { type: 'percentile', value: 50 }, { type: 'max' }],
-            color: [{ argb: 'FFF8696B' }, { argb: 'FFFFEB84' }, { argb: 'FF63BE7B' }],
-          },
+          rule(`${top}>0.85`, 'FF63BE7B'),
+          rule(`AND(${top}>=0.75,${top}<=0.85)`, 'FFF8A44C'),
+          rule(`AND(${top}>=0.5,${top}<0.75)`, 'FFFFEB84'),
+          rule(`${top}<0.5`, 'FFF8696B'),
         ],
       })
     }
@@ -216,7 +224,7 @@ function writeSection(ws, startRow, kind, table, sheetName, colRef) {
     const field = COUNT_COLS[i].field
     cell.value = lab
     style(cell, {
-      size: 14,
+      size: 12,
       bold: true,
       wrap: true,
       fillStyle: field === 'takeout' || field === 'newCount' ? YELLOW : SECTION_TITLE_FILL.site,
@@ -298,7 +306,8 @@ export function buildPmWorkbook(record) {
   wb.created = new Date()
 
   const ws = wb.addWorksheet('Summary NOP', { views: [{ showGridLines: false }] })
-  const widths = { 1: 2.55, 3: 21, 4: 35.33, 5: 15.33, 6: 12.44, 7: 12, 8: 12, 9: 14.44, 10: 20.33, 11: 14.33, 12: 15.66, 13: 12, 14: 17, 15: 17.33, 16: 21.44, 17: 19.33, 18: 20, 19: 17.89, 20: 18.55 }
+  // kolom hitungan (E..Q) sempit, kolom persen (R..T) lebar
+  const widths = { 1: 2.55, 3: 21, 4: 35.33, 5: 11, 6: 10, 7: 10, 8: 10, 9: 12, 10: 14, 11: 12, 12: 12, 13: 10, 14: 15, 15: 16, 16: 15, 17: 15, 18: 20, 19: 20, 20: 24 }
   for (const [c, w] of Object.entries(widths)) ws.getColumn(Number(c)).width = w
 
   const { site, genset } = record.metrics

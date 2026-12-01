@@ -4,12 +4,16 @@ import { COMPARE_METRICS } from '../lib/compare.js'
 import { idNumber, idSigned } from '../lib/format.js'
 
 const hasDelta = (m) => m && Number.isFinite(m.delta)
-const tone = (d) => (d > 0 ? 'green' : d < 0 ? 'red' : 'blue')
+// inverse: metrik yang turunnya justru bagus (% Not Yet Closed). Panah tetap mengikuti arah angka,
+// warna dibalik.
+const good = (d, inverse) => (inverse ? d < 0 : d > 0)
+const bad = (d, inverse) => (inverse ? d > 0 : d < 0)
+const tone = (d, inverse) => (good(d, inverse) ? 'green' : bad(d, inverse) ? 'red' : 'blue')
 const arrow = (d) => (d > 0 ? '↗' : d < 0 ? '↘' : '→')
-const deltaClass = (d) => (d > 0 ? 'text-green' : d < 0 ? 'text-red' : 'text-flat')
+const deltaClass = (d, inverse) => (good(d, inverse) ? 'text-green' : bad(d, inverse) ? 'text-red' : 'text-flat')
 const range = (m) => `${idNumber(m.prev)}% → ${idNumber(m.now)}%`
 
-function DeltaCell({ m }) {
+function DeltaCell({ m, inverse }) {
   if (!hasDelta(m)) {
     return (
       <td className="rtable__cell">
@@ -19,7 +23,7 @@ function DeltaCell({ m }) {
   }
   return (
     <td className="rtable__cell">
-      <div className={`rtable__delta ${deltaClass(m.delta)}`}>
+      <div className={`rtable__delta ${deltaClass(m.delta, inverse)}`}>
         {arrow(m.delta)} {idSigned(m.delta)} %
       </div>
       <div className="rtable__sub">{range(m)}</div>
@@ -44,7 +48,7 @@ function DeltaTable({ firstHeader, rows, totalRow }) {
             <tr key={r.label}>
               <td className="rtable__name">{r.label}</td>
               {COMPARE_METRICS.map((m) => (
-                <DeltaCell key={m.key} m={r.metrics[m.key]} />
+                <DeltaCell key={m.key} m={r.metrics[m.key]} inverse={m.inverse} />
               ))}
             </tr>
           ))}
@@ -52,7 +56,7 @@ function DeltaTable({ firstHeader, rows, totalRow }) {
             <tr className="rtable__total">
               <td className="rtable__name">{totalRow.label}</td>
               {COMPARE_METRICS.map((m) => (
-                <DeltaCell key={m.key} m={totalRow.metrics[m.key]} />
+                <DeltaCell key={m.key} m={totalRow.metrics[m.key]} inverse={m.inverse} />
               ))}
             </tr>
           )}
@@ -120,7 +124,7 @@ export default function PmAnalyticsPanel({ comparison }) {
               return (
                 <StatCard
                   key={m.key}
-                  tone={hasDelta(o) ? tone(o.delta) : 'blue'}
+                  tone={hasDelta(o) ? tone(o.delta, m.inverse) : 'blue'}
                   icon={hasDelta(o) ? arrow(o.delta) : '-'}
                   label={m.label}
                   value={hasDelta(o) ? `${idSigned(o.delta)} %` : '-'}
