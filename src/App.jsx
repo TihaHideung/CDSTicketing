@@ -514,7 +514,7 @@ export default function App() {
       if (skippedInvalid) notes.push(`${skippedInvalid.toLocaleString('id-ID')} baris tanpa period/availability valid dilewati`);
       if (duplicates) notes.push(`${duplicates} baris dobel digabung`);
       setAvailMessage(
-        `Data availability: ${result.added.toLocaleString('id-ID')} baris baru ditambahkan, ${result.skipped.toLocaleString('id-ID')} baris sudah ada di database (dilewati). Total di database ${result.total.toLocaleString('id-ID')} baris.${notes.length ? ` (${notes.join(', ')})` : ''}`
+        `Data availability: ${(result.added ?? 0).toLocaleString('id-ID')} baris baru ditambahkan, ${(result.replaced ?? 0).toLocaleString('id-ID')} baris di week yang sama diganti dengan data baru. Week lain tidak berubah. Total di database ${result.total.toLocaleString('id-ID')} baris.${notes.length ? ` (${notes.join(', ')})` : ''}`
       );
     } catch (err) {
       setAvailError(err.message || String(err));

@@ -261,8 +261,8 @@ async function ensureSchema() {
   }
 
   try {
-    // Availability RAN per minggu: 1 baris per (period, regional). Upload hanya menambah
-    // data yang belum ada; baris period+regional yang sudah ada tidak ditimpa. outage/denum disimpan supaya Area 1
+    // Availability RAN per minggu: 1 baris per (period, regional). Upload menimpa baris
+    // period+regional yang ada di file dan menambah yang belum ada; minggu lain tidak disentuh. outage/denum disimpan supaya Area 1
     // bisa dihitung berbobot (bukan sekadar rata-rata regional).
     await pool.query(`
 CREATE TABLE IF NOT EXISTS availability_weekly (
@@ -1226,22 +1226,36 @@ app.post('/api/availability/replace', async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    // Sistem tambah saja: (period, regional) yang sudah ada di database dilewati (INSERT IGNORE),
-    // tidak ditimpa. Yang belum ada ditambahkan, jadi minggu lama di dalam file ikut masuk.
+    // Replace per minggu: hanya (period, regional) yang ada di file yang ditimpa (upsert).
+    // Minggu lain di database yang tidak ada di file tidak disentuh. Baris baru ditambahkan.
+    const periods = [...new Set(kept.map((r) => Number(r.period)))];
+    const [existingRows] = await conn.query(
+      'SELECT period, regional FROM availability_weekly WHERE period IN (?)',
+      [periods]
+    );
+    const existing = new Set(existingRows.map((r) => `${Number(r.period)}::${r.regional}`));
     let added = 0;
+    let replaced = 0;
+    for (const r of kept) {
+      if (existing.has(`${Number(r.period)}::${r.regional}`)) replaced++;
+      else added++;
+    }
     const chunkSize = 300;
     for (let i = 0; i < kept.length; i += chunkSize) {
       const chunk = kept.slice(i, i + chunkSize);
       const values = chunk.map((r) => [Number(r.period), r.regional, Number(r.availability), num(r.outageSec), num(r.denumSec)]);
-      const [result] = await conn.query(
-        `INSERT IGNORE INTO availability_weekly (period, regional, availability, outage_sec, denum_sec) VALUES ?`,
+      await conn.query(
+        `INSERT INTO availability_weekly (period, regional, availability, outage_sec, denum_sec) VALUES ?
+         ON DUPLICATE KEY UPDATE
+           availability = VALUES(availability),
+           outage_sec = VALUES(outage_sec),
+           denum_sec = VALUES(denum_sec)`,
         [values]
       );
-      added += result.affectedRows;
     }
     await conn.commit();
     const [cnt] = await pool.query('SELECT COUNT(*) AS c, MIN(period) AS first_period, MAX(period) AS last_period FROM availability_weekly');
-    res.json({ saved: added, added, skipped: kept.length - added, total: cnt[0].c, firstPeriod: cnt[0].first_period, lastPeriod: cnt[0].last_period });
+    res.json({ saved: kept.length, added, replaced, skipped: 0, total: cnt[0].c, firstPeriod: cnt[0].first_period, lastPeriod: cnt[0].last_period });
   } catch (err) {
     await conn.rollback();
     res.status(500).json({ error: err.message });
