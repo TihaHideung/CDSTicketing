@@ -6,6 +6,7 @@ import {
   buildKpiDistribution,
   monthLabel,
 } from './kpiCategory.js';
+import { addHeaderLogo } from './pptxUtils.js';
 
 /*
  * Slide "Profiling KPI" = Rekap Distribusi Kategori KPI SON L1 dan SOMSA L0 (dua grafik batang
@@ -45,6 +46,13 @@ export function idDateLabel(date = new Date()) {
 export function filterKpiRowsToMonth(kpiRows, monthTo) {
   if (!monthTo) return kpiRows;
   return kpiRows.filter((r) => r.period % 100 <= monthTo);
+}
+
+/** Baris KPI untuk regional yang dipilih; daftar kosong berarti semua regional. */
+export function filterKpiRowsToRegionals(kpiRows, regionals) {
+  if (!Array.isArray(regionals) || !regionals.length) return kpiRows;
+  const selected = new Set(regionals);
+  return kpiRows.filter((r) => selected.has(r.regional));
 }
 
 /** Bulan-bulan (1-12) yang tersedia di tahun terbaru data KPI, minimal ada di kedua jenis. */
@@ -146,8 +154,8 @@ function addDistributionChart(pptx, slide, dist, type) {
  * @param kpiRows  semua baris kategori KPI [{ kpiType, period, regional, nop, category }] (getKpi)
  * @param monthTo  bulan terakhir yang ditampilkan (1-12), default semua bulan yang ada
  */
-export function addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, monthTo }) {
-  const rows = filterKpiRowsToMonth(kpiRows, monthTo);
+export function addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, monthTo, regionals }) {
+  const rows = filterKpiRowsToRegionals(filterKpiRowsToMonth(kpiRows, monthTo), regionals);
   const dists = KPI_TYPES.map((t) => {
     const d = buildKpiDistribution(rows, t.key);
     if (!d) throw new Error(`Belum ada data ${t.label} di database. Upload dulu di menu Upload > KPI.`);
@@ -168,7 +176,7 @@ export function addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, month
     x: 0.32, y: 0.41, w: 8.5, h: 0.24, margin: 0,
     fontFace: FONT, fontSize: 15, color: C.subtitleInk, valign: 'middle', isTextBox: true, objectName: 'Subjudul',
   });
-  if (logoData) slide.addImage({ data: logoData, x: 10.64, y: 0.14, w: 2.53, h: 0.575, objectName: 'Logo' });
+  addHeaderLogo(slide, logoData);
   slide.addShape(pptx.ShapeType.rect, { x: 0, y: 7.36, w: 13.333, h: 0.14, fill: { color: C.footer }, line: { color: C.footer, width: 0 }, objectName: 'Footer' });
 
   // Bagian atas slide sengaja kosong (di PPT Huddle berisi tabel skor KPI).
@@ -176,12 +184,12 @@ export function addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, month
 }
 
 /** Satu file PPTX berisi slide Profiling KPI saja (dipakai untuk uji / export terpisah). */
-export async function buildKpiProfilingPptx({ kpiRows, logoData, dateLabel, monthTo }) {
+export async function buildKpiProfilingPptx({ kpiRows, logoData, dateLabel, monthTo, regionals }) {
   const pptx = new pptxgen();
   pptx.layout = 'LAYOUT_WIDE'; // 13.33" x 7.5"
   pptx.author = 'CDS Monitoring';
   pptx.title = 'Profiling KPI';
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT, lang: 'id-ID' };
-  addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, monthTo });
+  addKpiProfilingSlide(pptx, { kpiRows, logoData, dateLabel, monthTo, regionals });
   return pptx.write({ outputType: 'arraybuffer' });
 }

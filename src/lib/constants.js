@@ -43,6 +43,14 @@ export const HEADER_ALIASES = {
   'Ticket Number Inap': 'Ticket ID',
 };
 
+// Alias header khusus file cek dari Tiara (Tiara_Ticketing_*.csv). Sengaja terpisah dari
+// HEADER_ALIASES di atas dan HANYA dipakai saat membaca file cek, supaya nama umum seperti
+// "Ticket Status" tidak ikut mengubah cara file lain (Merge, Master Site, NOIM) dibaca.
+export const TIARA_CHECK_ALIASES = {
+  'INAP Ticket Number': 'Ticket ID',
+  'Ticket Status': 'Ticket SWFM Status',
+};
+
 // Password gate untuk halaman "Upload Data" di sidebar. Sengaja disimpan di sini
 // (bukan di backend/.env) sesuai permintaan — simpel, tapi berarti siapa pun yang
 // buka file JS hasil build lewat DevTools browser bisa melihat nilainya.

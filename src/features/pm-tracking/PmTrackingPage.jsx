@@ -72,6 +72,7 @@ export default function PmTrackingPage() {
         summaryText,
         summaryTexts,
         raw: { site, genset },
+        warnings: [...(site.warnings || []), ...(genset.warnings || [])],
         generatedAt: new Date().toISOString(),
       }
 
@@ -161,6 +162,12 @@ export default function PmTrackingPage() {
           />
           <PmSummaryPanel texts={selectedRecord?.summaryTexts} dateLabel={selectedRecord?.dateLabel} />
         </div>
+
+        {(selectedRecord?.warnings || []).map((w) => (
+          <div className="error pm-warning" key={w}>
+            {w}
+          </div>
+        ))}
 
         {unknown.length > 0 && (
           <div className="error pm-warning">

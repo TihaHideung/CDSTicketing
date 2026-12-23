@@ -1,7 +1,7 @@
 import pptxgen from 'pptxgenjs';
 import JSZip from 'jszip';
 import { REGIONS } from './constants.js';
-import { getSlideChartPaths } from './pptxUtils.js';
+import { getSlideChartPaths, addHeaderLogo } from './pptxUtils.js';
 
 /*
  * Export "Trend Weekly Availability | Area 1 - Regional Based" (mengikuti PPT Availability_Trend_A1).
@@ -341,7 +341,7 @@ export function addAvailabilitySlide(pptx, { rows, logoData, weekFrom, weekTo })
     x: 0.32, y: 0.41, w: 8.5, h: 0.24, margin: 0,
     fontFace: FONT, fontSize: 15, color: C.subtitleInk, valign: 'middle', isTextBox: true, objectName: 'Subjudul',
   });
-  if (logoData) slide.addImage({ data: logoData, x: 10.64, y: 0.14, w: 2.53, h: 0.575, objectName: 'Logo' });
+  addHeaderLogo(slide, logoData);
   slide.addShape(pptx.ShapeType.rect, { x: 0, y: 7.36, w: 13.333, h: 0.14, fill: { color: C.footer }, line: { color: C.footer, width: 0 }, objectName: 'Footer' });
 
   const specs = [];

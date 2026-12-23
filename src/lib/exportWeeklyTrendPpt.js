@@ -85,7 +85,7 @@ function formatAverage(value) {
   return fmt(Math.round(value));
 }
 
-function analyzeExtremeWeeklyIncreases(allRows, dailyNopRows, selectedKeys, period = 'weekly') {
+function analyzeExtremeWeeklyIncreases(allRows, dailyNopRows, selectedKeys, period = 'weekly', compareBack = 1) {
   const results = [];
   const selectedKeySet = new Set(selectedKeys);
   const sortedDaily = (dailyNopRows || []).slice().sort((a, b) => a.date.localeCompare(b.date));
@@ -98,8 +98,8 @@ function analyzeExtremeWeeklyIncreases(allRows, dailyNopRows, selectedKeys, peri
   const allNops = [...new Set(sortedDaily.flatMap((row) => Object.keys(row.byNop || {})))];
 
   allRows.forEach((row, index) => {
-    if (!selectedKeySet.has(row.key) || index === 0) return;
-    const previous = allRows[index - 1];
+    if (!selectedKeySet.has(row.key) || index < compareBack) return;
+    const previous = allRows[index - compareBack];
     const currentDays = dailyByWeek.get(row.key) || [];
     const previousDays = dailyByWeek.get(previous.key) || [];
     if (!currentDays.length || !previousDays.length) return;
@@ -549,7 +549,7 @@ function addClusterChart(pptx, slide, { labels, series, totals, x, y, w, h, barL
  *                    (rata-rata harian per minggu, hanya hari yang ada di bulan itu).
  * `rows` = [{ key, label, values:{regional} }] sesuai period; fromWeek/toWeek = key awal/akhir rentang.
  */
-export function addWeeklyTrendSlide(pptx, { rows, dailyNopRows = [], dailyRows = [], dailyNopByRegion = {}, fromWeek, toWeek, period = 'weekly', logoData }) {
+export function addWeeklyTrendSlide(pptx, { rows, dailyNopRows = [], dailyRows = [], dailyNopByRegion = {}, fromWeek, toWeek, period = 'weekly', compareBack = 1, logoData }) {
   const monthly = period === 'monthly';
   const mainWord = monthly ? 'Monthly' : 'Weekly';
   const subWord = monthly ? 'Weekly' : 'Daily';
@@ -558,7 +558,8 @@ export function addWeeklyTrendSlide(pptx, { rows, dailyNopRows = [], dailyRows =
   if (!selected.length) throw new Error(`Tidak ada data Cell Down pada rentang ${monthly ? 'bulan' : 'minggu'} yang dipilih.`);
 
   const lastIdxAll = allRows.findIndex((r) => r.key === selected[selected.length - 1].key);
-  const prevRow = lastIdxAll > 0 ? allRows[lastIdxAll - 1] : null;
+  // compareBack: pembanding N periode ke belakang (Biweekly = 2 minggu).
+  const prevRow = lastIdxAll >= compareBack ? allRows[lastIdxAll - compareBack] : null;
   const prevValues = prevRow
     ? Object.fromEntries(REGIONS.map((region) => [region, Number(prevRow.values?.[region]) || 0]))
     : null;
@@ -568,7 +569,7 @@ export function addWeeklyTrendSlide(pptx, { rows, dailyNopRows = [], dailyRows =
   const lastLabel = labels[labels.length - 1];
   const rangeText = `${labels[0]}-${lastLabel}`;
   const lastTotal = total[total.length - 1];
-  const extremeIncreases = analyzeExtremeWeeklyIncreases(allRows, dailyNopRows, [selected[selected.length - 1].key], period);
+  const extremeIncreases = analyzeExtremeWeeklyIncreases(allRows, dailyNopRows, [selected[selected.length - 1].key], period, compareBack);
   const increaseSummary = buildExtremeIncreaseSummary(extremeIncreases);
 
   // Grafik kanan kartu Area + 3 kartu regional: rincian periode terakhir.

@@ -76,14 +76,20 @@ function sumCounts(list) {
   return out
 }
 
+// Periode (YYYY-MM) satu baris, dari Schedule Date (teks "2026-12-15").
+function rowPeriod(schedule) {
+  const t = /^(\d{4})-(\d{2})-\d{2}/.exec((schedule ?? '').toString().trim())
+  return t ? `${t[1]}-${t[2]}` : null
+}
+
 // regionalKey -> { raw, nops: nopKey -> { nop, counts } }
 function tally(parsed) {
   const lower = parsed.columns.map((c) => c.toLowerCase())
   const iReg = lower.indexOf('regional')
   const iNop = lower.indexOf('nop')
   const iStatus = lower.indexOf('status')
-  const iTicket = lower.indexOf('ticket no')
   const iArea = lower.indexOf('area')
+  const iSchedule = lower.indexOf('schedule date')
 
   const regionals = new Map()
   const unknown = new Map()
@@ -109,11 +115,11 @@ function tally(parsed) {
     else unknown.set(status || '(kosong)', (unknown.get(status || '(kosong)') || 0) + 1)
 
     if (!area && iArea >= 0 && row[iArea]) area = row[iArea].toString().trim()
-    const m = /-(\d{4})(\d{2})-/.exec((row[iTicket] ?? '').toString())
-    if (m) periods.set(`${m[1]}-${m[2]}`, (periods.get(`${m[1]}-${m[2]}`) || 0) + 1)
+    const p = rowPeriod(iSchedule >= 0 ? row[iSchedule] : null)
+    if (p) periods.set(p, (periods.get(p) || 0) + 1)
   }
 
-  // periode (YYYY-MM) = yang paling banyak muncul di nomor tiket (PMS-202610-...)
+  // periode (YYYY-MM) = yang paling banyak muncul di kolom Schedule Date
   let period = null
   let best = 0
   for (const [p, n] of periods) if (n > best) ((period = p), (best = n))

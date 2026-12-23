@@ -540,7 +540,7 @@ export default function App() {
     setProcessMessage('');
 
     // 'device' = hari ini (alur biasa). 'custom' = tanggal pilihan -> historicalOnly: hanya riwayat
-    // & trend tanggal itu, data aktif / Dashboard / SWFM kumulatif TIDAK disentuh.
+    // & trend tanggal itu, data aktif / Dashboard / Tiara kumulatif TIDAK disentuh.
     const todayKey = getUploadDateKey();
     const historicalOnly = uploadDateMode === 'custom';
     const dateKey = historicalOnly ? uploadDate : todayKey;
@@ -591,35 +591,35 @@ export default function App() {
 
       let swfmResult = { handledMap: {}, infoMap: {}, totalRows: 0 };
       if (swfmFile) {
-        setProgressMessage('Membaca & memproses file SWFM Check... (file besar bisa makan waktu 30-60 detik, tunggu ya, jangan ditutup tab-nya)');
+        setProgressMessage('Membaca & memproses file Tiara Check... (file besar bisa makan waktu 30-60 detik, tunggu ya, jangan ditutup tab-nya)');
         await yieldToPaint();
         const swfmRaw = await readSwfmCheckFile(swfmFile);
         swfmResult = buildSwfmMaps(swfmRaw);
 
         if (historicalOnly) {
-          // mergeSwfm menulis ke SWFM kumulatif (global) DAN menghapus ticket aktif yang selesai,
-          // jadi tidak boleh dipanggil untuk upload tanggal pilihan. File SWFM dipakai di memori saja.
-          setProgressMessage('File SWFM dipakai hanya untuk data tanggal ini (tidak disimpan ke database).');
+          // mergeSwfm menulis ke Tiara kumulatif (global) DAN menghapus ticket aktif yang selesai,
+          // jadi tidak boleh dipanggil untuk upload tanggal pilihan. File Tiara dipakai di memori saja.
+          setProgressMessage('File Tiara dipakai hanya untuk data tanggal ini (tidak disimpan ke database).');
         } else {
-          setProgressMessage('Menggabungkan hasil SWFM ke database (+ auto-purge ticket selesai)...');
+          setProgressMessage('Menggabungkan hasil Tiara ke database (+ auto-purge ticket selesai)...');
           await mergeSwfm(swfmResult.handledMap, swfmResult.infoMap);
         }
       } else if (historicalOnly) {
-        setProgressMessage('Tanpa file SWFM: semua ticket di file Merge dihitung belum selesai.');
+        setProgressMessage('Tanpa file Tiara: semua ticket di file Merge dihitung belum selesai.');
       } else {
-        setProgressMessage('Tidak ada SWFM baru; memakai data validasi yang sudah tersimpan di database.');
+        setProgressMessage('Tidak ada Tiara baru; memakai data validasi yang sudah tersimpan di database.');
       }
 
-      // Upload tanggal pilihan = "kembali ke tanggal itu": SWFM yang dipakai HANYA file yang diupload
-      // sekarang. SWFM yang tersimpan di database tidak boleh ikut, karena isinya kondisi terkini
+      // Upload tanggal pilihan = "kembali ke tanggal itu": Tiara yang dipakai HANYA file yang diupload
+      // sekarang. Tiara yang tersimpan di database tidak boleh ikut, karena isinya kondisi terkini
       // (dari sudut pandang tanggal itu, itu masa depan: ticket yang baru selesai setelahnya ikut
-      // tersaring). Tanpa file SWFM -> tidak ada penyaringan SWFM sama sekali.
-      // Upload waktu perangkat tetap memakai SWFM kumulatif di database seperti biasa.
+      // tersaring). Tanpa file Tiara -> tidak ada penyaringan Tiara sama sekali.
+      // Upload waktu perangkat tetap memakai Tiara kumulatif di database seperti biasa.
       const cumulativeHandled = historicalOnly ? swfmResult.handledMap : await getSwfmHandledMap();
       const cumulativeInfo = historicalOnly ? swfmResult.infoMap : await getSwfmInfoMap();
 
       setProgressMessage(
-        historicalOnly ? 'Mencocokkan Ticket ID dengan file SWFM yang diupload...' : 'Mencocokkan Ticket ID dengan SWFM (kumulatif)...'
+        historicalOnly ? 'Mencocokkan Ticket ID dengan file Tiara yang diupload...' : 'Mencocokkan Ticket ID dengan Tiara (kumulatif)...'
       );
       const { stillActive, removedHandled } = matchAgainstSwfm(cleaned, cumulativeHandled, cumulativeInfo);
 
@@ -647,8 +647,8 @@ export default function App() {
         setProcessMessage(
           `Data tanggal ${dateKey} pukul ${uploadTime} WIB tersimpan ke riwayat & trend (${stillActive.length.toLocaleString('id-ID')} ticket). ` +
             (swfmFile
-              ? `${removedHandled.toLocaleString('id-ID')} ticket dikeluarkan karena sudah selesai di file SWFM yang diupload. `
-              : 'Tanpa file SWFM, tidak ada ticket yang dikeluarkan. ') +
+              ? `${removedHandled.toLocaleString('id-ID')} ticket dikeluarkan karena sudah selesai di file Tiara yang diupload. `
+              : 'Tanpa file Tiara, tidak ada ticket yang dikeluarkan. ') +
             'Data aktif dan Dashboard tidak diubah.'
         );
         return;

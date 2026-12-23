@@ -60,8 +60,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pm-tracking .pmtable__num--gap {
-  background: #fff2cc;
+.pm-tracking .pmtable tbody tr:not(.pmtable__regional-total) td.pmtable__num--gap {
+  background: #dbeaf7;
+  border-color: #b4c7d9;
   font-weight: 600;
 }
 

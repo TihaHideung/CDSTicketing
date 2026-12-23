@@ -15,6 +15,7 @@ import {
   RC_CATEGORIES,
   PIC_OPTIONS,
   RC_STRUCTURE,
+  TIARA_CHECK_ALIASES,
 } from './constants.js';
 
 export function fileSizeLabel(bytes) {
@@ -42,10 +43,18 @@ function normalizeHeaderText(value) {
     .toLowerCase();
 }
 
-function canonicalizeRow(row = {}) {
+const TIARA_CHECK_HEADER_MAP = new Map(
+  Object.entries(TIARA_CHECK_ALIASES).map(([alias, canonical]) => [normalizeHeaderText(alias), canonical])
+);
+
+// Alias tambahan (mis. TIARA_CHECK_HEADER_MAP) diperiksa lebih dulu dari peta umum.
+const canonicalHeaderName = (raw, extra) =>
+  (extra && extra.get(normalizeHeaderText(raw))) || CANONICAL_HEADER_MAP.get(normalizeHeaderText(raw)) || String(raw).trim();
+
+function canonicalizeRow(row = {}, extra = null) {
   const out = {};
   for (const [rawKey, value] of Object.entries(row)) {
-    const canonical = CANONICAL_HEADER_MAP.get(normalizeHeaderText(rawKey)) || String(rawKey).trim();
+    const canonical = canonicalHeaderName(rawKey, extra);
     out[canonical] = value;
   }
   return out;
@@ -76,7 +85,7 @@ function getCellValue(ws, r, c) {
  * header yang benar-benar memuat semua kolom wajib, alih-alih asal pakai sheet & baris
  * pertama. Header juga bisa beda posisi, capitalisasi, atau ada whitespace berlebih.
  */
-function findDataSheet(workbook, requiredHeaders) {
+function findDataSheet(workbook, requiredHeaders, extraAliases = null) {
   const normalizedRequired = requiredHeaders.map(normalizeHeaderText);
 
   for (const name of workbook.SheetNames) {
@@ -96,7 +105,7 @@ function findDataSheet(workbook, requiredHeaders) {
       }
       // Kanonisasi dulu lewat alias (mis. "Ticket Number Inap" -> "Ticket ID") sebelum
       // dicek, supaya file dengan penamaan header berbeda tapi isinya sama tetap dikenali.
-      const canonicalHeader = header.map((h) => CANONICAL_HEADER_MAP.get(normalizeHeaderText(h)) || h);
+      const canonicalHeader = header.map((h) => canonicalHeaderName(h, extraAliases) || h);
       const normalizedHeader = canonicalHeader.map(normalizeHeaderText);
       const hasAll = normalizedRequired.every((h) => normalizedHeader.includes(h));
       if (hasAll) return { ws, sheetName: name, headerRow };
@@ -137,8 +146,8 @@ async function readWorkbook(file, { wantDates = true, csvAsText = false } = {}) 
   return XLSX.read(buffer, { type: 'array', cellDates: wantDates, dense: true });
 }
 
-function sheetToJsonFromHeaderRow(ws, headerRow) {
-  return XLSX.utils.sheet_to_json(ws, { defval: '', range: headerRow }).map(canonicalizeRow);
+function sheetToJsonFromHeaderRow(ws, headerRow, extraAliases = null) {
+  return XLSX.utils.sheet_to_json(ws, { defval: '', range: headerRow }).map((r) => canonicalizeRow(r, extraAliases));
 }
 
 /**
@@ -156,17 +165,19 @@ export async function readMergeFile(file) {
 }
 
 /**
- * Baca file SWFM Check (file validasi versi ringan).
+ * Baca file cek status tiket dari Tiara (Tiara_Ticketing_*.csv / .xlsx). Kolom yang dipakai:
+ * "INAP Ticket Number" (jadi Ticket ID), "Ticket Status", dan "RC Category". Format SWFM
+ * lama (Ticket Number Inap / Ticket SWFM Status) tetap terbaca.
  */
 export async function readSwfmCheckFile(file) {
   const wb = await readWorkbook(file, { wantDates: false });
-  const found = findDataSheet(wb, SWFM_REQUIRED_HEADERS);
+  const found = findDataSheet(wb, SWFM_REQUIRED_HEADERS, TIARA_CHECK_HEADER_MAP);
   if (!found) {
     throw new Error(
-      `Tidak menemukan sheet dengan kolom "${SWFM_REQUIRED_HEADERS.join('", "')}" di file "${file.name}". Pastikan ini file SWFM Check yang benar.`
+      `Tidak menemukan sheet dengan kolom "INAP Ticket Number" dan "Ticket Status" di file "${file.name}". Pastikan ini file Tiara Ticketing yang benar.`
     );
   }
-  return sheetToJsonFromHeaderRow(found.ws, found.headerRow);
+  return sheetToJsonFromHeaderRow(found.ws, found.headerRow, TIARA_CHECK_HEADER_MAP);
 }
 
 /**

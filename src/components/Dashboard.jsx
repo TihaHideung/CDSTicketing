@@ -54,6 +54,8 @@ export default function Dashboard({
   // Bulan KPI (dari kolom Period) yang tersedia di database untuk slide Profiling KPI.
   const [easWeeks, setEasWeeks] = useState([]);
   const [easMonths, setEasMonths] = useState([]);
+  const [vswrWeeks, setVswrWeeks] = useState([]);
+  const [vswrMonths, setVswrMonths] = useState([]);
   const [easWeeksLoading, setEasWeeksLoading] = useState(false);
   const [easWeeksError, setEasWeeksError] = useState('');
   const [kpiMonths, setKpiMonths] = useState([]);
@@ -131,10 +133,12 @@ export default function Dashboard({
     }
   };
 
-  // Minggu (Jumat-Kamis) yang punya data EAS dan VSWR, terbaru dulu -> pilihan Slide 4 & 5 Weekly Huddle.
+  // Minggu/bulan yang punya data EAS (Slide 4) dan yang punya data VSWR (Slide 5 & 6), dipisah, terbaru dulu.
   const loadEasWeeks = async () => {
     setEasWeeks([]);
     setEasMonths([]);
+    setVswrWeeks([]);
+    setVswrMonths([]);
     setEasWeeksError('');
     setEasWeeksLoading(true);
     try {
@@ -155,20 +159,16 @@ export default function Dashboard({
           store.set(bucket.key, w);
         }
       }
-      setEasMonths(
-        [...months.values()]
-          .filter((m) => m.eas && m.vswr)
-          .sort((a, b) => b.key.localeCompare(a.key))
-          .map((m) => ({ key: m.key, label: m.label }))
-      );
+      const sortedList = (store, field) => [...store.values()]
+        .filter((w) => w[field])
+        .sort((a, b) => b.key.localeCompare(a.key));
+      setEasMonths(sortedList(months, 'eas').map((m) => ({ key: m.key, label: m.label })));
+      setVswrMonths(sortedList(months, 'vswr').map((m) => ({ key: m.key, label: m.label })));
       const dm = (iso) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
       const endOf = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10);
-      setEasWeeks(
-        [...weeks.values()]
-          .filter((w) => w.eas && w.vswr)
-          .sort((a, b) => b.key.localeCompare(a.key))
-          .map((w) => ({ key: w.key, label: `${w.label} (${dm(w.key)} - ${dm(endOf(w.key))})` }))
-      );
+      const weekOption = (w) => ({ key: w.key, label: `${w.label} (${dm(w.key)} - ${dm(endOf(w.key))})` });
+      setEasWeeks(sortedList(weeks, 'eas').map(weekOption));
+      setVswrWeeks(sortedList(weeks, 'vswr').map(weekOption));
     } catch (err) {
       setEasWeeksError(err?.message || 'Gagal memuat minggu EAS & VSWR.');
     } finally {
@@ -224,7 +224,7 @@ export default function Dashboard({
     };
   }, [trendLog, trendCriteria]);
 
-  const handleConfirmExport = async ({ excel, reportPpt, weeklyHuddle, reportKey, weekFrom, weekTo, availabilityFrom, availabilityTo, kpiMonthTo, easWeek, monthlyReport, monthlyKpiMonthTo, monthlyAvailabilityFrom, monthlyAvailabilityTo, monthFrom, monthTo, easMonth, uploadDateFrom, uploadDateTo }) => {
+  const handleConfirmExport = async ({ excel, reportPpt, weeklyHuddle, biweeklyHuddle, reportKey, weekFrom, weekTo, availabilityFrom, availabilityTo, kpiMonthTo, weeklyKpiRegionals, easWeek, vswrWeek, monthlyReport, monthlyKpiMonthTo, monthlyKpiRegionals, monthlyAvailabilityFrom, monthlyAvailabilityTo, monthFrom, monthTo, easMonth, vswrMonth, uploadDateFrom, uploadDateTo }) => {
     setExporting(true);
     setExportError('');
     try {
@@ -256,30 +256,50 @@ export default function Dashboard({
         return { dailyNopRows, dailyRows, dailyNopByRegion };
       };
       if (weeklyHuddle) {
-        // Weekly Huddle = 1 file, 5 slide: Profiling KPI, Trend Weekly Availability, Trend Weekly Cell Down, EAS Validation, VSWR.
+        // Weekly Huddle = 1 file, 6 slide: Profiling KPI, Trend Weekly Availability, Trend Weekly Cell Down, EAS Validation, VSWR, Time Plan VSWR.
         const selectedWeeks = weeklyTrendRows.filter((row) => row.key >= weekFrom && row.key <= weekTo);
         if (!selectedWeeks.length) throw new Error('Tidak ada data Cell Down pada rentang minggu yang dipilih.');
         const { getAvailability, getKpi, getEasVswrHistory } = await import('../lib/dbApi.js');
         const { exportWeeklyHuddlePpt } = await import('../lib/exportWeeklyHuddlePpt.js');
         await exportWeeklyHuddlePpt({
-          kpi: { rows: await getKpi(), monthTo: Number(kpiMonthTo) },
+          kpi: { rows: await getKpi(), monthTo: Number(kpiMonthTo), regionals: weeklyKpiRegionals === 'ALL' ? null : weeklyKpiRegionals },
           trend: { rows: weeklyTrendRows, ...buildTrendInputs(), fromWeek: weekFrom, toWeek: weekTo },
           availability: { rows: await getAvailability(), weekFrom: Number(availabilityFrom), weekTo: Number(availabilityTo) },
-          eas: { history: await getEasVswrHistory(), weekKey: easWeek },
+          eas: { history: await getEasVswrHistory(), weekKey: easWeek, vswrWeekKey: vswrWeek },
           fileName: `CDS_Monitoring_Weekly_Huddle_${selectedWeeks[0].label}_${selectedWeeks[selectedWeeks.length - 1].label}.pptx`,
         });
       }
+      if (biweeklyHuddle) {
+        // Biweekly Huddle = 6 slide yang sama, tapi membahas 2 minggu ke belakang: minggu terpilih (akhir) dan 1 minggu sebelumnya,
+        // pembanding = 2 minggu sebelum minggu terpilih.
+        const prevFriday = (key) => new Date(Date.parse(`${key}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+        const fromWeekKey = prevFriday(weekTo);
+        const selectedWeeks = weeklyTrendRows.filter((row) => row.key >= fromWeekKey && row.key <= weekTo);
+        if (!selectedWeeks.length) throw new Error('Tidak ada data Cell Down pada minggu yang dipilih.');
+        const avList = availabilityWeeks.map((o) => Number(o.key));
+        const avIdx = avList.indexOf(Number(availabilityTo));
+        const avFrom = avIdx > 0 ? avList[avIdx - 1] : Number(availabilityTo);
+        const { getAvailability, getKpi, getEasVswrHistory } = await import('../lib/dbApi.js');
+        const { exportBiweeklyHuddlePpt } = await import('../lib/exportWeeklyHuddlePpt.js');
+        await exportBiweeklyHuddlePpt({
+          kpi: { rows: await getKpi(), monthTo: Number(kpiMonthTo), regionals: weeklyKpiRegionals === 'ALL' ? null : weeklyKpiRegionals },
+          trend: { rows: weeklyTrendRows, ...buildTrendInputs(), fromWeek: fromWeekKey, toWeek: weekTo },
+          availability: { rows: await getAvailability(), weekFrom: avFrom, weekTo: Number(availabilityTo) },
+          eas: { history: await getEasVswrHistory(), weekKey: easWeek, vswrWeekKey: vswrWeek },
+          fileName: `CDS_Monitoring_Biweekly_Huddle_${selectedWeeks[selectedWeeks.length - 1].label}.pptx`,
+        });
+      }
       if (monthlyReport) {
-        // Monthly Report = 5 slide yang sama; slide Cell Down, EAS Validation, dan VSWR ditampilkan per bulan.
+        // Monthly Report = 6 slide yang sama; slide Cell Down, EAS Validation, dan VSWR ditampilkan per bulan.
         const selectedMonths = monthlyTrendRows.filter((row) => row.key >= monthFrom && row.key <= monthTo);
         if (!selectedMonths.length) throw new Error('Tidak ada data Cell Down pada rentang bulan yang dipilih.');
         const { getAvailability, getKpi, getEasVswrHistory } = await import('../lib/dbApi.js');
         const { exportMonthlyReportPpt } = await import('../lib/exportWeeklyHuddlePpt.js');
         await exportMonthlyReportPpt({
-          kpi: { rows: await getKpi(), monthTo: Number(monthlyKpiMonthTo) },
+          kpi: { rows: await getKpi(), monthTo: Number(monthlyKpiMonthTo), regionals: monthlyKpiRegionals === 'ALL' ? null : monthlyKpiRegionals },
           trend: { rows: monthlyTrendRows, ...buildTrendInputs(), fromWeek: monthFrom, toWeek: monthTo },
           availability: { rows: await getAvailability(), weekFrom: Number(monthlyAvailabilityFrom), weekTo: Number(monthlyAvailabilityTo) },
-          eas: { history: await getEasVswrHistory(), weekKey: easMonth },
+          eas: { history: await getEasVswrHistory(), weekKey: easMonth, vswrWeekKey: vswrMonth },
         });
       }
       setShowExport(false);
@@ -417,6 +437,8 @@ export default function Dashboard({
           availabilityWeeksError={availabilityWeeksError}
           easWeeks={easWeeks}
           easMonths={easMonths}
+          vswrWeeks={vswrWeeks}
+          vswrMonths={vswrMonths}
           getMonthlyTrendMonths={getMonthlyTrendMonths}
           easWeeksLoading={easWeeksLoading}
           easWeeksError={easWeeksError}

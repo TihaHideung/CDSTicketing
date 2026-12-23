@@ -147,15 +147,15 @@ export default function UploadPanel({
               Untuk mengisi hari yang terlewat. Data disimpan ke <span className="font-medium">riwayat &amp; trend</span> tanggal
               yang dipilih; <span className="font-medium">data aktif dan Dashboard tidak diubah</span> (hanya berubah lewat
               &ldquo;Waktu perangkat&rdquo;). Duration dihitung sampai akhir menit snapshot yang dipilih (WIB).{' '}
-              <span className="font-medium">SWFM yang dipakai hanya file yang kamu upload di sini</span>, bukan SWFM yang
-              tersimpan di database (isinya kondisi terkini), jadi hasilnya seperti kondisi pada tanggal tersebut. File SWFM
+              <span className="font-medium">Tiara yang dipakai hanya file yang kamu upload di sini</span>, bukan Tiara yang
+              tersimpan di database (isinya kondisi terkini), jadi hasilnya seperti kondisi pada tanggal tersebut. File Tiara
               ini tidak disimpan.
             </p>
           )}
           {uploadDateMode === 'custom' && !swfmFile && (
             <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-              Belum ada file SWFM: semua ticket di file Merge akan dihitung belum selesai. Upload file SWFM tanggal tersebut
-              di kotak SWFM di bawah agar ticket yang sudah selesai pada tanggal itu ikut keluar.
+              Belum ada file Tiara: semua ticket di file Merge akan dihitung belum selesai. Upload file Tiara tanggal tersebut
+              di kotak Tiara di bawah agar ticket yang sudah selesai pada tanggal itu ikut keluar.
             </p>
           )}
           {uploadDateMode === 'custom' && uploadDate && uploadedDates.includes(uploadDate) && (
@@ -174,8 +174,8 @@ export default function UploadPanel({
             onChange={onMergeFileChange}
           />
           <FileSlot
-            label="SWFM - Check"
-            hint="Opsional"
+            label="Tiara - Check"
+            hint="Tiara_Ticketing_*.csv (opsional)"
             file={swfmFile}
             onChange={onSwfmFileChange}
           />

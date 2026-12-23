@@ -20,14 +20,14 @@ export default function UploadPanel({
       <div className="dropzones">
         <DropZone
           label="File PM Site"
-          hint="PM_Site_*.xlsx — tiket PMS per NOP"
+          hint="Tiara_PM_Site.xlsx — export Tiara, tiket PMS"
           file={siteFile}
           onFile={onSiteFile}
           accent="#2952A3"
         />
         <DropZone
           label="File PM Genset"
-          hint="PM_Genset_*.xlsx — tiket PMG per NOP"
+          hint="Tiara_PM_Genset.xlsx — export Tiara, tiket PMG"
           file={gensetFile}
           onFile={onGensetFile}
           accent="#2952A3"
