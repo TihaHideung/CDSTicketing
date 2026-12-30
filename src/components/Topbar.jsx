@@ -6,6 +6,8 @@ const TITLES = {
   tickets: 'Detail Ticket Active',
   'eas-vswr': 'EAS & VSWR Tracking',
   'pm-tracking': 'PM Tracking',
+  'enom3-availability': 'KPI Availability ENOM',
+  'enom3-ranking': 'Productivity Ranking',
 };
 
 function formatUploadTimestamp(value) {

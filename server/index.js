@@ -6,6 +6,8 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { pool } from './db.js';
+import enom3Router from './enom3/router.js';
+import { ensureEnom3Schema } from './enom3/schema.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -390,6 +392,10 @@ CREATE TABLE IF NOT EXISTS noim_sites (
 
 }
 ensureSchema();
+ensureEnom3Schema();
+
+// ENOM 3.0 (KPI Availability & Productivity Ranking)
+app.use('/api/enom3', enom3Router);
 
 function normalizeText(value) {
   return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, UploadCloud, ListChecks, Rocket, Activity, Wrench } from 'lucide-react';
+import { LayoutDashboard, UploadCloud, ListChecks, Rocket, Activity, Wrench, Gauge, Trophy } from 'lucide-react';
 
 const MENU = [
   { key: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
@@ -10,6 +10,12 @@ const MENU = [
   { key: 'ekpi', label: 'eKPI Automation', Icon: Rocket, externalUrl: 'https://3e-sumatera.com/' },
 ];
 
+// Menu ENOM 3.0 ditaruh terpisah di bawah menu ENOM 2.0
+const MENU_ENOM3 = [
+  { key: 'enom3-availability', label: 'KPI Availability', Icon: Gauge },
+  { key: 'enom3-ranking', label: 'Productivity Ranking', Icon: Trophy },
+];
+
 export default function Sidebar({ active, onNavigate }) {
   const handleMenuClick = (item) => {
     if (item.externalUrl) {
@@ -18,6 +24,24 @@ export default function Sidebar({ active, onNavigate }) {
     }
 
     onNavigate(item.key);
+  };
+
+  const renderItem = ({ key, label, Icon, externalUrl }) => {
+    const isActive = key === active;
+    return (
+      <button
+        key={key}
+        onClick={() => handleMenuClick({ key, externalUrl })}
+        className={`w-full flex items-center gap-3 px-5 py-6 text-sm text-left transition-colors ${
+          isActive
+            ? 'bg-brand-red text-white font-medium'
+            : 'text-slate-300 hover:bg-navy-900 hover:text-white'
+        }`}
+      >
+        <Icon size={18} strokeWidth={2} />
+        <span>{label}</span>
+      </button>
+    );
   };
 
   return (
@@ -36,23 +60,13 @@ export default function Sidebar({ active, onNavigate }) {
       </div>
 
       <nav className="flex-1 py-4">
-        {MENU.map(({ key, label, Icon, externalUrl }) => {
-          const isActive = key === active;
-          return (
-            <button
-              key={key}
-              onClick={() => handleMenuClick({ key, externalUrl })}
-              className={`w-full flex items-center gap-3 px-5 py-6 text-sm text-left transition-colors ${
-                isActive
-                  ? 'bg-brand-red text-white font-medium'
-                  : 'text-slate-300 hover:bg-navy-900 hover:text-white'
-              }`}
-            >
-              <Icon size={18} strokeWidth={2} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+        {MENU.map(renderItem)}
+
+        <div className="mt-8 mb-1 mx-5 flex items-center gap-3">
+          <span className="rounded bg-white/10 px-2.5 py-1 text-xs font-bold tracking-widest text-amber-300">ENOM 3.0</span>
+          <span className="h-px flex-1 bg-white/15" />
+        </div>
+        {MENU_ENOM3.map(renderItem)}
       </nav>
 
     </aside>

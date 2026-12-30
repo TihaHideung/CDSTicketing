@@ -111,3 +111,14 @@ Semua endpoint ini sudah diuji langsung (bukan cuma ditulis) terhadap instance
 MySQL/MariaDB nyata, termasuk skenario: import 20 ribuan baris master site, upload 3
 regional berurutan (memastikan tidak saling menimpa), edit ticket lalu upload ulang
 (memastikan editan tidak hilang), dan auto-purge saaat SWFM match.
+
+## 6. ENOM 3.0 (KPI Availability & Productivity Ranking)
+
+Kode ada di `server/enom3/` (backend) dan `src/features/enom3/` (frontend). Endpoint di bawah `/api/enom3`,
+tabel berawalan `enom3_` (dibuat otomatis saat server start, di database yang sama).
+
+Upload dilakukan di menu **Upload Data**, bagian ENOM 3.0: Master Site Summary (sheet `raw`), Wali Site TO,
+lalu Availability per Site (bulanan, CSV/Excel).
+
+Opsional di `server/.env`: `TARGET_FINAL` (default 80.47), `MASTER_SHEET` (default `raw`),
+`MASTER_TIER_COLUMN` (default `Tier Adjustment`).

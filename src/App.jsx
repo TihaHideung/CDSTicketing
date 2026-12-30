@@ -8,6 +8,9 @@ import TicketDetailModal from './components/TicketDetailModal.jsx';
 import PasswordGateModal from './components/PasswordGateModal.jsx';
 import EasVswrPage from './features/eas-vswr/EasVswrPage.jsx';
 import PmTrackingPage from './features/pm-tracking/PmTrackingPage.jsx';
+import Enom3AvailabilityPage from './features/enom3/AvailabilityPage.jsx';
+import Enom3RankingPage from './features/enom3/RankingPage.jsx';
+import { getRuns as getEnom3Runs } from './features/enom3/api.js';
 import FilterBar, { ALL_KEY, UNSET_KEY } from './components/FilterBar.jsx';
 import { buildNopRegionalMap } from './lib/kpiCategory.js';
 import { readMergeFile, readSwfmCheckFile, readMasterSiteFile, readNoimFile, readAvailabilityFile, readKpiFile, readBulkRcUpload, exportBulkRcTemplate } from './lib/excelIO.js';
@@ -902,6 +905,15 @@ export default function App() {
     onDateToChange: setDateTo,
   };
 
+  // Di halaman ENOM 3.0, "Last data uploaded at" mengikuti upload Availability ENOM 3.0, bukan INAP
+  const [enom3UploadedAt, setEnom3UploadedAt] = useState(null);
+  useEffect(() => {
+    if (!active.startsWith('enom3')) return;
+    getEnom3Runs()
+      .then((runs) => setEnom3UploadedAt(runs.map((r) => r.created_at).sort().pop() || null))
+      .catch(() => setEnom3UploadedAt(null));
+  }, [active]);
+
   const pageContent = useMemo(() => {
     if (active === 'upload') {
       return (
@@ -1028,6 +1040,12 @@ export default function App() {
     if (active === 'pm-tracking') {
       return <PmTrackingPage />;
     }
+    if (active === 'enom3-availability') {
+      return <Enom3AvailabilityPage onGoToUpload={() => goToPage('upload')} />;
+    }
+    if (active === 'enom3-ranking') {
+      return <Enom3RankingPage onGoToUpload={() => goToPage('upload')} />;
+    }
     return null;
   }, [
     active, mergeFile, swfmFile, masterFile, processing, progressMessage, error, uploadDateMode, uploadDate, processMessage, dailyTrendLog,
@@ -1040,8 +1058,8 @@ export default function App() {
   return (
     <div className="flex min-h-screen">
       <Sidebar active={active} onNavigate={goToPage} />
-      <div className="flex-1 flex flex-col">
-        <Topbar active={active} lastInapUploadAt={lastInapUploadAt} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Topbar active={active} lastInapUploadAt={active.startsWith('enom3') ? enom3UploadedAt : lastInapUploadAt} />
         {loadError && (
           <div className="mx-8 mt-4 text-sm bg-amber-50 text-amber-700 border border-amber-200 rounded-md px-4 py-3">
             Gagal terhubung ke server backend: {loadError}. Pastikan backend jalan (lihat server/README.md).

@@ -1,0 +1,65 @@
+/* Tabel ENOM 3.0. Semua selector dibatasi di dalam .enom3 supaya tidak mengubah halaman lain. */
+.enom3 { --navy9:#0e2a52; --navy8:#123a6e; --line:#e2e8f0; --red:#e0301e; }
+.enom3 .select { font-size:13px; padding:8px; border-radius:7px; background:#fff; border:1px solid #cbd5e1; }
+.enom3 .stats { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 14px; font-size:13px; }
+.enom3 .stats span { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 12px; }
+.enom3 .muted { color:#64748b; }
+.enom3 .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; white-space:nowrap; }
+.enom3 .badge.ok { background:#dcfce7; color:#15803d; }
+.enom3 .badge.no { background:#fee2e2; color:#c5221f; }
+
+.enom3 details.reg { border:1px solid var(--line); border-radius:10px; margin-bottom:10px; overflow:hidden; }
+.enom3 details.reg > summary { cursor:pointer; padding:12px 16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; background:#e5e7eb; color:#1f2937; list-style:none; }
+.enom3 details.reg > summary::-webkit-details-marker { display:none; }
+.enom3 details.reg > summary::before { content:'\25B8'; }
+.enom3 details.reg[open] > summary::before { content:'\25BE'; }
+.enom3 details.reg > summary > b { min-width:160px; font-size:15px; }
+.enom3 .count { font-size:12px; font-weight:600; background:rgba(255,255,255,.65); border-radius:20px; padding:4px 11px; white-space:nowrap; }
+.enom3 .chip { background:#fff; color:var(--navy9); border-radius:8px; padding:4px 12px; font-size:13px; white-space:nowrap; }
+
+.enom3 .scroll { overflow:auto; }
+.enom3 table { border-collapse:collapse; width:100%; font-size:13px; }
+.enom3 th, .enom3 td { padding:8px 12px; border:1px solid var(--line); white-space:nowrap; text-align:center; }
+.enom3 thead th { background:#0a1a33; color:#fff; border-color:#24365c; font-weight:600; }
+.enom3 tr.noprow, .enom3 tr.walirow { cursor:pointer; }
+.enom3 .nop > tbody { border-bottom:3px solid var(--navy9); }
+.enom3 .nop td.name { text-align:left; vertical-align:middle; background:#eff6ff; font-size:14px; color:var(--navy9); }
+.enom3 .nop td.name:hover { background:#dbeafe; }
+.enom3 .nop td.tier { font-weight:600; background:#f8fafc; }
+.enom3 .nop th.Diamond, .enom3 .rank th.Diamond { background:#0e7490; }
+.enom3 .nop th.Platinum, .enom3 .rank th.Platinum { background:#475569; }
+.enom3 .nop th.Gold, .enom3 .rank th.Gold { background:#a16207; }
+.enom3 .nop th.Silver, .enom3 .rank th.Silver { background:#6b7280; }
+.enom3 .nop th.Bronze, .enom3 .rank th.Bronze { background:#5c2a0c; }
+.enom3 .nop th.final, .enom3 .rank th.final { background:#1d4ed8; }
+.enom3 td.final { font-weight:700; font-size:14px; background:#bfdbfe; }
+.enom3 tr.sites > td { padding:8px 8px 12px 22px; background:#f8fafc; text-align:left; }
+.enom3 .walibox { border-left:4px solid var(--red); background:#fff; }
+.enom3 .walibox > table > thead th { background:var(--navy8); border-color:#2b5590; }
+.enom3 .walirow:nth-of-type(even) { background:#f8fafc; }
+.enom3 .walirow:hover { background:#dbeafe; }
+.enom3 .walirow > td:first-child { text-align:left; font-weight:600; }
+.enom3 .sitebox { max-height:420px; overflow:auto; border-left:4px solid #2563eb; background:#fff; }
+.enom3 .sitebox th { position:sticky; top:0; background:#1d4ed8; border-color:#3b6fe0; z-index:1; }
+.enom3 .sitebox td { text-align:left; }
+.enom3 .sitebox tbody tr:nth-child(even) { background:#f1f5f9; }
+.enom3 .sitebox tbody tr:hover { background:#dbeafe; }
+.enom3 button.sort { font-weight:700; }
+.enom3 .cls { display:inline-block; padding:2px 9px; border-radius:5px; font-size:12px; font-weight:600; }
+.enom3 .cls.Diamond { background:#cffafe; color:#155e75; }
+.enom3 .cls.Platinum { background:#e2e8f0; color:#334155; }
+.enom3 .cls.Gold { background:#fef3c7; color:#92400e; }
+.enom3 .cls.Silver { background:#f3f4f6; color:#4b5563; border:1px solid #d1d5db; }
+.enom3 .cls.Bronze { background:#e7c3a5; color:#4a2008; }
+
+.enom3 .tabs { display:inline-flex; gap:4px; background:#f1f5f9; border-radius:9px; padding:4px; margin-bottom:14px; }
+.enom3 .tabs button { border-radius:7px; padding:8px 16px; font-size:13px; font-weight:500; }
+.enom3 .tabs button[aria-pressed="true"] { background:var(--navy9); color:#fff; }
+.enom3 .filters { display:flex; gap:14px; flex-wrap:wrap; align-items:end; margin-bottom:14px; }
+.enom3 .filters label { display:grid; gap:4px; font-size:12px; font-weight:600; }
+.enom3 .filters .select { font-weight:400; }
+.enom3 .capture { width:max-content; min-width:100%; background:#fff; padding:4px; }
+.enom3 .rank th.final, .enom3 .rank td.final { min-width:90px; }
+.enom3 .rank td.name { text-align:left; font-weight:600; background:#eff6ff; color:var(--navy9); }
+.enom3 .rank td.no { font-weight:700; font-size:15px; }
+.enom3 .rank > tbody { border-bottom:2px solid var(--navy9); }

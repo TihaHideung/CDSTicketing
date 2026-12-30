@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { fileSizeLabel } from '../lib/excelIO.js';
+import Enom3Uploads from '../features/enom3/Enom3Uploads.jsx';
 
-function FileSlot({ label, hint, file, onChange }) {
+export function FileSlot({ label, hint, file, onChange, accept = '.xlsx,.xls,.csv,text/csv,application/vnd.ms-excel' }) {
   const inputRef = useRef(null);
 
   // Kalau `file` di-reset jadi null dari parent (mis. setelah proses berhasil), kosongkan
@@ -14,9 +15,9 @@ function FileSlot({ label, hint, file, onChange }) {
   return (
     <div className="border border-dashed border-slate-300 rounded-lg p-4 bg-white hover:border-navy-700 transition-colors">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="font-medium text-slate-800">{label}</div>
-          {hint && <div className="text-xs text-slate-400">{hint}</div>}
+          {hint && <div className="text-xs text-slate-400 break-all">{hint}</div>}
         </div>
         <button
           onClick={() => inputRef.current?.click()}
@@ -28,7 +29,7 @@ function FileSlot({ label, hint, file, onChange }) {
       <input
         ref={inputRef}
         type="file"
-        accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel"
+        accept={accept}
         className="hidden"
         onChange={(e) => onChange(e.target.files?.[0] || null)}
       />
@@ -341,6 +342,7 @@ export default function UploadPanel({
         </div>
       </div>
 
+      <Enom3Uploads />
     </div>
   );
 }
